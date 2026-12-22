@@ -3,8 +3,10 @@
 .tools/
 .secrets/
 .venv/
-deploy/
+/deploy/
 *.db
+secret_key
+apps/*/data/
 SERVER.md
 tests/shots/
 

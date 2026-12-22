@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / ".tools"))
 from playwright.sync_api import sync_playwright
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-BASE = os.environ.get("FRC_DEMO_BASE", "http://47.117.60.253/frc/")
+BASE = os.environ.get("FRC_DEMO_BASE", "http://47.117.60.253/frc/replay/")
 SHOTS = ROOT / "tests" / "shots"
 SHOTS.mkdir(parents=True, exist_ok=True)
 

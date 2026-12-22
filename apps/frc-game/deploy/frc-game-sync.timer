@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync FRCBET Live official schedule every 5 minutes
+
+[Timer]
+OnCalendar=*-*-* *:01/5:00
+OnBootSec=30s
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

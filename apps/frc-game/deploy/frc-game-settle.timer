@@ -1,0 +1,11 @@
+[Unit]
+Description=Run FRCBET Live hourly settlement at minute 05
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+OnBootSec=2min
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

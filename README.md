@@ -1,169 +1,148 @@
 # FRC_Bet
 
-一个围绕 FRC（FIRST Robotics Competition）的小项目合集：用真实赛事数据回放的竞猜 Demo，以及一个 Notion 风格的个人 Past Paper Tracker。
+我自己的 FRC 小项目合集。当前主线是一个 **只预测接下来两小时比赛** 的 FRC 预测游戏：**FRCBET Live**（Flask + SQLite）；另外保留了 2026 上海区域赛回放，以及一个独立开源的 Past Paper Tracker。
 
-> 这是一个个人学习/娱乐项目，不涉及真实金钱。Demo 里的竞猜币没有现金价值，不能充值、提现或转让。
+> 无真实金钱，只是学习项目。预测积分没有现金价值。
 
-## Live Demo
+![FRCBET Live](docs/screenshots/frc-live-home.png)
 
-- **FRCBET · 2026 上海区域赛数据回放**：<https://shuibuxing.com.cn/frc/>
+## Live
+
+- **FRCBET Live**：<https://shuibuxing.com.cn/frc/>
 - 入口页：<https://shuibuxing.com.cn/>
+- 旧版 2026 上海回放：<https://shuibuxing.com.cn/frc/replay/>
+- 临时回退入口（域名 ICP 审核期间）：<http://47.117.60.253/frc/>
 
-<img src="docs/screenshots/frc-demo-light.png" width="760" alt="FRCBET 回放 Demo（浅色）">
+> 2026-12-22 实测：域名、DNS、Caddy 自动 HTTPS 证书都已配置好，但阿里云对大陆 ECS 的未备案域名返回 403 / 重置 HTTPS 连接，需要先完成 **ICP 备案**（需要成年主体）。审核通过后域名会自动生效；目前请先用 IP 入口。旧 IP 入口在域名生效后也可以保留为重定向。
 
-<img src="docs/screenshots/frc-demo-dark.png" width="760" alt="FRCBET 回放 Demo（深色）">
+## FRCBET Live — 玩法
 
-## 这个仓库里有什么
+- 只显示 **官方赛程中未来 2 小时开始** 的比赛（使用官网的 `Start Time`；中国区赛事以 Asia/Shanghai 为准）；
+- 登录后，每场比赛选 **红方** 或 **蓝方**；开赛前可以改选，开赛后自动锁定；
+- **猜中 +1 分，猜错 0 分**；无真钱、无下注、无赔率；
+- 排行榜按：积分 → 准确率 → 命中数 → 更早注册排序；
+- **每小时 :05（服务器时间，Asia/Shanghai）** 自动结算一次：同步官方赛果、把预测更新为猜中 / 未猜中、刷新实时榜；
+- **每个赛事结束定榜**：赛事全部比赛都有结果且官方结束日期已到后，保存最终榜快照（`event_final_standings`）；之后这个赛事的榜单不再改变；
+- 总榜包含全部比赛的已结算预测；也可以按单个赛事查看实时榜 / 最终榜；
+- 账号、预测、积分、结算记录都在服务器 SQLite 中；密码只保存 Werkzeug 加盐哈希；支持 CSRF、HttpOnly/SameSite/Secure Cookie、登录限流等。
 
-### 1. FRCBET — 真实赛事数据回放 Demo
+目前 2027 赛季中国区有 **CNGU1 Guangzhou Regional（3 月 11–14 日）** 和 **CNGU2 Tiangong Regional（3 月 18–21 日）**。2026-12-22 时官方还没有公布比赛时间，所以页面会显示「接下来两小时没有可预测的比赛」；官网公布后，同步任务会自动填入。2026 年的真实上海回放仍在 `apps/frc-demo/`（页面上是 `/frc/replay/`）。
 
-`apps/frc-demo/` 是一个纯前端、零依赖的静态站点，状态只存在浏览器 `localStorage`。
+### 数据来源与同步
 
-- 用 **2026 Shanghai Regional（`2026cnsh`）** 的 50 支真实队伍、74 场真实比赛（59 场资格赛 + 15 场淘汰赛）做回放；
-- 赛程、队伍、逐场比分、胜负、最终排名、Regional Winners 来自 **The Blue Alliance** 官方赛事页；
-- 每队赛前初始评分来自 **Statbotics** 的 `epa.stats.start`；
-- 每场同时显示 Statbotics 的赛前胜率作为对照，但它不参与赔率计算；
-- 页面单独展示了 2027 年两场广州区域赛：`CNGU1`（Guangzhou Regional，2027-03-11 → 03-14）与 `CNGU2`（Tiangong Regional，2027-03-18 → 03-21）。它们是两场独立赛事，不是两个房间；官方页面目前未开赛，所以先用上海区域赛模拟。
+- **赛程 + 赛果**：[FIRST FRC Event Web](https://frc-events.firstinspires.org/) 的公开页面（`/<season>/Events/EventList`、`/<season>/<CODE>/qualifications`、`playoffs`）。同步器用 `lxml` 解析，代码在 `apps/frc-game/frc_sync.py`；
+- **赛事跳转**：[The Blue Alliance](https://www.thebluealliance.com/)（页面上的 TBA 链接）。TBA API v3 需要 TBA 账号的 `X-TBA-Auth-Key`，没有 key 会返回 401，所以本实现不依赖它；
+- 同步任务每 5 分钟运行一次（`frc-game-sync.timer`），只对中国区赛事、且离赛事开始 5 天内 / 比赛期间拉取赛程和赛果；
+- 结算任务每小时 :05 运行（`frc-game-settle.timer`），执行 `app.py sync-and-settle`；
+- 赛程 / 赛果是官方页面快照；预测锁定按官网公布的开始时间，赛程调整以最新同步为准。
 
-**玩法**
+### 后台构成
 
-- 初始 500 竞猜币，每天可领 100；单注 10 / 25 / 50 / 100，每场只能猜一次；
-- 大厅显示接下来 4 场可竞猜的比赛；点「模拟下一场」会按 TBA 真实赛果结算，再放出下一场；
-- 下注时锁定赔率；猜中返还 `floor(stake × odds)`，猜错返还 0；
-- 右侧计分卡显示回放进度、个人命中、净收益、模型 Brier 与 Statbotics Brier；
-- 主题与重置按钮在右上角，所有状态可用「重置演示」清空。
+- `app.py` — Flask 应用、注册 / 登录 / CSRF、比赛窗口、预测、排行榜、同步与结算命令；
+- `frc_sync.py` — FRC Events 官方页面抓取与解析；
+- `templates/index.html` + `static/` — 原生 HTML / CSS / JS 前端，无需构建；
+- `app.py sync` — 拉取赛事列表和（临近赛事的）官方赛程 / 赛果；
+- `app.py settle` — 结算已知赛果并冻结到期赛事的最终榜；
+- `app.py sync-and-settle` — 两者一起做（timer 用）；
+- `deploy/` — systemd 服务 / timer 示例。
 
-**评分模型（回测用）**
+## 本地运行 FRCBET Live
 
-```text
-初始：R(team) = Statbotics pre-event EPA (epa.stats.start)
+```bash
+cd apps/frc-game
+python3 -m pip install -r requirements.txt
 
-每场：
-  Δ = Σ R(red) − Σ R(blue)
-  p = clip(1 / (1 + exp(−Δ / 80)), 0.2, 0.8)      // 红方胜率
-  odds_red  = round(1 / p, 2)
-  odds_blue = round(1 / (1 − p), 2)
-
-赛后（TBA 官方结果 y ∈ {0,1}）：
-  R(red team)  += 6 × (y − p)
-  R(blue team) += 6 × ((1 − y) − (1 − p))
+# 本地 HTTP 开发：Cookie 改成非 Secure + 根路径（生产默认 Secure + /frc）
+export FRC_GAME_DATA_DIR=./data
+export FRC_GAME_COOKIE_SECURE=0
+export FRC_GAME_COOKIE_PATH=/
+gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8001 app:app
+# 浏览器打开 http://127.0.0.1:8001/
 ```
 
-74 场全量回放：模型 Brier ≈ **0.229**、命中率 ≈ **64.9%**；Statbotics 逐场赛前概率的 Brier ≈ **0.194**（页面仅作对照）。
+首次启动会自动建 SQLite schema；注册 / 登录都在页面里完成。同步真实官方数据：
 
-**数据来源（获取于 2026-12-22）**
+```bash
+FRC_GAME_DATA_DIR=./data python3 app.py sync
+FRC_GAME_DATA_DIR=./data python3 app.py settle
+```
 
-- [The Blue Alliance · 2026 Shanghai Regional](https://www.thebluealliance.com/event/2026cnsh) — 官方结果、排名、奖项；
-- [Statbotics · 2026cnsh](https://www.statbotics.io/event/2026cnsh) — 赛前 EPA、逐场胜率对照；
-- 抓取时 Statbotics 官方 REST API 返回 500，因此数据取自社区镜像 `api-statbotics.iterativerefinement.com`；74 场的联盟、胜者、比分已与 TBA 页面逐场比对一致；
-- [FRC Events · 2027 CNGU1](https://frc-events.firstinspires.org/2027/CNGU1)、[FRC Events · 2027 CNGU2](https://frc-events.firstinspires.org/2027/CNGU2) — 2027 广州两场赛事的日期、场馆与队伍数。
+只想本地验证「两小时窗口 / 结算 / 排行榜」而不想注册人：`tests/test_frc_game.py` 用临时数据库 + 假时钟覆盖了注册、CSRF、2 小时边界、开赛锁定、每小时结算、event 最终榜；`tests/ui_check_frc_game.py` 用 Playwright 做端到端测试。
 
-`apps/frc-demo/data.js` 是生成好的数据快照（22.8 KB，含 50 队、74 场及 2027 正赛信息）。`scripts/build_frc_demo_data.py` 是构建脚本，它从 TBA 活动页与 Statbotics JSON 提取、校验并生成该文件；原始抓取文件不提交在仓库里。
+### 生产部署（当前这台服务器）
 
-### 2. Private Space — Notion 风格 Past Paper Tracker
+- Gunicorn 监听 `127.0.0.1:8001`，Caddy 的 `/frc/*` 反代到它；`/frc/replay/*` 仍指向旧的静态回放；`/private/*` 指向 Private Space；
+- systemd：`frc-game.service`、`frc-game-sync.timer`、`frc-game-settle.timer`；
+- 数据目录 `/srv/apps/frc-game/data/`（`frcbet.db`、`secret_key`，属 `frcapp`，700）；
+- 域名暂未备案成功时，服务单元里显式设置了 `FRC_GAME_COOKIE_SECURE=0`，并保留 `http://47.117.60.253` 的 HTTP 入口；备案通过、HTTPS 域名生效后，把这个环境变量改成 `1`（或删掉，代码默认就是 True）并重启 `frc-game.service`；
+- 备份：服务器的夜间脚本 `frc-backup.sh` 会为 `frcbet.db` 做一致性 SQLite 快照，并排除运行中的 DB / WAL / `secret_key`（快照保留 14 天）。
 
-`apps/private/` 是一个 Flask + SQLite 的单用户应用，部署时挂在 `/private/` 路径下。
+## 旧版：2026 上海区域赛数据回放
 
-> 它也有一个独立的开源仓库（MIT）：[Chyyshuai/pastpaper-tracker](https://github.com/Chyyshuai/pastpaper-tracker)。日常开发、部署和 issue 以独立仓库为主；本仓库中的副本是早期 monorepo 版本。
+`apps/frc-demo/` 是上一版纯前端 Demo，仍然保留：
 
-- 侧边栏：`EDX` 大表（全部试卷）+ 小表 `S1` / `M1` / `D1` / `FP3`，可新建其他小表；
-- 字段：单元、年份（2022–2027）、月份（`01` / `06` / `10`）、卷别（全球卷 / A卷·国内卷）、分数、完成日期、Status、备注；
-- Status：待完成 · Pending、待批改 · To be marked、批改中 · Marking、待修正 · Under review、已修正 · Corrected、已完成 · Done；
-- 表格内直接编辑（失焦/回车自动保存）、详情抽屉写长备注、行内垃圾桶删除（带确认）；
-- 月份配色（01 蓝、06 绿、10 紫）、深浅色主题切换；搜索、按 Status 筛选、按考季排序；
-- SQLite 在线备份脚本、登录限流、CSRF、会话版本失效、旧库迁移（缺列 / 旧 CHECK 约束重建表）等；
-- 口令只以哈希保存在服务器数据库中，**仓库里不包含任何密码、密钥或线上数据**。
+- 2026 Shanghai Regional（`2026cnsh`）的 50 支队伍、74 场比赛（59 资格赛 + 15 淘汰赛）；
+- 赛程、比分、胜者来自 TBA / FIRST 官方记录，初始评分来自 Statbotics 赛前 EPA；
+- 原来的模拟下注、回放游标、钱包全部在浏览器 localStorage（`frcbet-demo-v2`），不参与 Live 的积分 / 排行榜。
 
-核心代码：
+<details>
+<summary>数据与旧回放详情</summary>
 
-- `app.py` — Flask 路由、登录/CSRF、校验、SQLite schema 与迁移；
-- `templates/index.html` + `static/app.js` + `static/style.css` + `static/dark.css` + `static/theme.js` — 前端；
-- `frc-private.service` — 生产环境的 systemd 示例（Gunicorn，127.0.0.1:8000）。
+- 数据快照：`apps/frc-demo/data.js`；生成脚本：`scripts/build_frc_demo_data.py`（输入原始抓取文件不进仓库）；
+- 旧模型：`p = clip(1/(1+e^(−Δ/80)), .2,.8)`，赔率 `1/p`，74 场回测 Brier≈0.229、命中率≈64.9%；
+- 2027 CNGU1 / CNGU2 是两场独立的广州区域赛（Guangzhou Regional / Tiangong Regional），不是房间；
+- 旧版入口为 `/frc/replay/`。
 
-## 目录结构
+</details>
+
+## Private Space — Past Paper Tracker
+
+已独立开源：[Chyyshuai/pastpaper-tracker](https://github.com/Chyyshuai/pastpaper-tracker)（MIT）。
+
+- `apps/private/` 是这个 monorepo 里保留的早期副本；
+- 单用户私密实例地址为 <https://shuibuxing.com.cn/private/>（域名 ICP 审核期间可暂时用 `<http://47.117.60.253/private/>`）；不开放注册、不把数据放进仓库；
+- 该应用自己的本地启动 / 测试 / 部署说明在独立仓库 README 中。域名 HTTPS 生效后，其 Cookie 会默认 Secure；当前域名未过审时服务临时通过环境变量关闭 Secure。
+
+## 目录
 
 ```text
 .
 ├─ apps/
-│  ├─ frc-demo/            # FRCBET 静态 Demo
-│  │  ├─ index.html / style.css / app.js / theme.js / favicon.svg
-│  │  └─ data.js           # 由 2026cnsh 真实数据生成的快照
-│  ├─ private/             # Flask + SQLite Past Paper Tracker
-│  │  ├─ app.py
-│  │  ├─ requirements.txt
-│  │  ├─ frc-private.service
+│  ├─ frc-game/            # FRCBET Live：Flask + SQLite（当前主线）
+│  │  ├─ app.py / frc_sync.py / requirements.txt
 │  │  ├─ templates/index.html
-│  │  └─ static/
-│  └─ root/index.html      # 服务器入口页（Demo 与 Private Space 卡片）
-├─ scripts/
-│  └─ build_frc_demo_data.py   # TBA + Statbotics → data.js（含逐场校验）
+│  │  ├─ static/{app.js,style.css,theme.js,favicon.svg}
+│  │  └─ deploy/*.service / *.timer
+│  ├─ frc-demo/            # 旧版静态 2026 上海回放
+│  ├─ private/             # Past Paper Tracker 的 monorepo 副本
+│  └─ root/index.html      # 服务器入口页
+├─ scripts/build_frc_demo_data.py
 ├─ tests/
-│  ├─ test_private_app.py
-│  ├─ test_migration.py
-│  ├─ ui_check_frc_demo.py
-│  └─ ui_check.py
+│  ├─ test_frc_game.py     # auth / window / settlement / final board
+│  ├─ test_frc_sync.py     # 官方页面解析器
+│  ├─ ui_check_frc_game.py # 临时 DB + 假时钟的 Playwright E2E
+│  ├─ ui_check_frc_demo.py # 旧回放（已部署地址）
+│  ├─ test_private_app.py / test_migration.py
 ├─ docs/screenshots/
-├─ .gitignore
-└─ README.md
+├─ README.md
+└─ .gitignore
 ```
-
-## 本地运行
-
-### FRCBET Demo（无需构建）
-
-```bash
-cd apps/frc-demo
-python3 -m http.server 8000
-# 浏览器打开 http://localhost:8000/
-```
-
-### Private Space（Flask + SQLite）
-
-```bash
-cd apps/private
-python3 -m pip install -r requirements.txt
-
-# 第一次运行：初始化数据库并设置访问密码（密码从 stdin 读取）
-python3 app.py set-password
-
-# 启动（默认数据目录为 ./data）
-gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8000 app:app
-```
-
-这个应用在生产环境由 Caddy 以 `/private/` 前缀反代（会话 Cookie 的 Path 也是 `/private`）。本地直连开发时，可以让 Caddy 替你做同样的路径剥离，例如：
-
-```caddyfile
-:8080 {
-    handle_path /private/* {
-        reverse_proxy 127.0.0.1:8000
-    }
-}
-```
-
-然后访问 `http://localhost:8080/private/`。也可以设置 `PRIVATE_DATA_DIR` 把 SQLite 数据放到别处，详见 `app.py` 顶部常量。
 
 ## 测试
 
 ```bash
-# 纯本地 API / 校验 / 认证 / 迁移测试（无需线上环境）
+python3 tests/test_frc_game.py
+python3 tests/test_frc_sync.py
+python3 tests/ui_check_frc_game.py   # 需 Playwright + Edge，自动起临时服务，不动线上数据
 python3 tests/test_private_app.py
 python3 tests/test_migration.py
 ```
 
-两个 UI 测试用 Playwright 驱动本机 Edge，默认访问线上已部署实例；可用环境变量覆盖：
+UI 测试默认用本机 Edge 的可执行文件；其他平台请改脚本顶部的 `EDGE` 路径。`tests/shots/` 不入库。
 
-```bash
-# 公开 FRC Demo（无需登录）
-python3 tests/ui_check_frc_demo.py
+## 安全 / 隐私
 
-# Private Space：密码只通过环境变量传入，不落盘
-PRIVATE_TEST_PASSWORD='...' python3 tests/ui_check.py
-```
-
-依赖：Python 3.12、Flask 3、Gunicorn 20、Playwright（测试用）、Edge。`tests/ui_check_frc_demo.py` 只会修改新浏览器上下文里的 localStorage；`tests/ui_check.py` 会通过真实 UI 新建并删除一条临时 Tracker 试卷（默认打向线上实例，请谨慎运行，密码用环境变量传入、不要写入文件）。
-
-## 说明
-
-- 线上私密看板只供项目所有者使用，仓库不包含其数据库、密码 hash、会话密钥或备份。
-- `.ssh/`、`.tools/`、`.secrets/`、部署脚本、线上说明 `SERVER.md`、测试截图 `tests/shots/` 都通过 `.gitignore` 排除在仓库之外。
-- FRC 数据版权归 FIRST / The Blue Alliance / Statbotics 各自所有；本仓库只做个人学习性质的数据回放实验。
+- 仓库不包含 `.ssh/`、`.tools/`、`.secrets/`、部署脚本、`SERVER.md`、线上数据库、备份或真实用户数据；
+- Live 的密码哈希、CSRF token、会话 cookie 全在服务器；初始没有预设账号，所有账号由访问者自己注册；
+- 公共页面只显示用户名、积分、命中数、准确率；不显示密码或邮箱；
+- 域名备案前的 HTTP IP 回退会明文传输登录密码，请不要复用重要密码；备案后请使用 HTTPS 域名。

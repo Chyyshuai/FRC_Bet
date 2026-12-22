@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>FRCBET Live · 接下来两小时，猜下一场</title>
+  <meta name="description" content="FRCBET Live：只预测接下来两小时的 FRC 比赛。用官方赛程自动开放预测，每小时结算，每个赛事结束定榜。">
+  <script src="static/theme.js?v=1"></script>
+  <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
+  <link rel="stylesheet" href="static/style.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="FRCBET Live 首页">
+        <span class="brand-mark">FB</span>
+        <span class="brand-name">FRCBET</span>
+        <span class="live-tag">LIVE</span>
+      </a>
+      <nav class="main-nav" aria-label="页面导航">
+        <a href="#live">比赛大厅</a>
+        <a href="#leaderboard">排行榜</a>
+        <a href="#events">赛事</a>
+        <a href="#rules">规则</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-button" id="theme-toggle" data-action="theme" aria-label="切换浅色 / 深色模式" title="切换浅色 / 深色模式">☾</button>
+        <div id="auth-area" class="auth-area"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">FRC BET · LIVE SEASON</p>
+        <h1 id="hero-title">只猜接下来<br><span class="grad">两小时的比赛。</span></h1>
+        <p class="hero-sub">不再模拟回放。打开官网赛程里未来 <strong>2 小时</strong>内开始的比赛，选红方或蓝方；开赛那一刻自动锁定，官方赛果出来后，<strong>每小时统一结算</strong>。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#live">去比赛大厅 <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="#leaderboard">看排行榜</a>
+        </div>
+        <ul class="hero-facts" aria-label="游戏规则概览">
+          <li><strong id="hero-open-count">—</strong> 场现在可预测</li>
+          <li><strong>+1</strong> 每猜中一场</li>
+          <li><strong>1h</strong> 定时结算</li>
+        </ul>
+      </div>
+      <div class="hero-art" id="hero-art" aria-live="polite"></div>
+    </section>
+
+    <section id="live" class="section" aria-labelledby="live-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">LIVE WINDOW · 接下来两小时</p>
+          <h2 id="live-title">比赛大厅</h2>
+          <p class="section-sub" id="match-sub">正在加载官方赛程…</p>
+        </div>
+        <div class="match-head-actions">
+          <span class="soft-badge" id="window-clock">—</span>
+          <button type="button" class="btn btn-secondary" data-action="refresh">刷新</button>
+        </div>
+      </div>
+
+      <div id="login-nudge"></div>
+      <div id="window-matches" class="matches-grid" aria-live="polite"></div>
+      <div id="window-empty" class="empty-window" hidden></div>
+      <div id="next-preview"></div>
+      <div id="recent-wrap" class="recent-wrap"></div>
+    </section>
+
+    <section id="leaderboard" class="section" aria-labelledby="leaderboard-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">LEADERBOARD · 每小时结算</p>
+          <h2 id="leaderboard-title">排行榜</h2>
+          <p class="section-sub">猜中 +1 分。积分相同看准确率，再看命中数，最后先注册的人排前面。每个赛事结束后保存最终榜。</p>
+        </div>
+      </div>
+      <div class="leader-layout">
+        <aside id="me-panel" class="panel me-panel"></aside>
+        <div class="panel leaderboard-panel">
+          <div id="leaderboard-tabs" class="leader-tabs" role="tablist" aria-label="排行榜范围"></div>
+          <div id="leaderboard-head"></div>
+          <div id="leaderboard-table" class="leader-table"></div>
+          <div id="leaderboard-empty" class="leader-empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="events" class="section" aria-labelledby="events-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">CHINA EVENTS · FRC EVENTS OFFICIAL</p>
+          <h2 id="events-title">2027 赛季 · 中国区赛事</h2>
+          <p class="section-sub">赛程和赛果来自 FIRST 的官方 FRC Event Web。官方页面公布下一场比赛时间后，它会自动出现在「接下来两小时」里。</p>
+        </div>
+      </div>
+      <div id="events-grid" class="events-grid"></div>
+    </section>
+
+    <section id="rules" class="section" aria-labelledby="rules-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">HOW IT WORKS</p>
+          <h2 id="rules-title">玩法与规则</h2>
+        </div>
+      </div>
+      <div class="how-grid">
+        <article class="how-card">
+          <div class="how-icon">◷</div>
+          <h3>只在开赛前 2 小时开放</h3>
+          <p>以官网的 <code>Start Time</code> 为准：开赛前两小时内可以选红方或蓝方，开赛瞬间锁定。还没进入两小时窗口的比赛不能提前猜，已开赛的比赛不能再改。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon">⌖</div>
+          <h3>只猜胜负</h3>
+          <p>每场选红方或蓝方；猜中 +1 分，猜错 0 分。没有真钱、没有下注、没有赔率。未参与的比赛不出现在准确率分母里。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon">↻</div>
+          <h3>每小时结算</h3>
+          <p>结算任务每个整点后运行一次：同步官方赛果，把已结束比赛的预测改成「猜中 / 未猜中」，更新排行榜。页面上的倒计时和「上次结算」都来自服务器时间。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon">★</div>
+          <h3>赛事结束定榜</h3>
+          <p>一个赛事的全部比赛都有官方赛果、且官方结束日期已到，就会生成最终榜快照。之后即使有新用户注册或别的赛事继续，这个赛事的历史榜不再改变。</p>
+        </article>
+      </div>
+      <p class="demo-disclaimer">数据来源：<a href="https://frc-events.firstinspires.org/2027/Events/EventList" target="_blank" rel="noopener">FRC Events 官方赛程与赛果</a>；赛事跳转：
+        <a href="https://www.thebluealliance.com/events/2027" target="_blank" rel="noopener">The Blue Alliance</a>。
+        账号、预测和结算记录保存在服务器的 SQLite 中；密码只保存加盐哈希。旧版 2026 上海区域赛回放仍在 <a href="replay/">/frc/replay/</a>。</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span><strong>FRCBET Live</strong> · 预测接下来两小时</span>
+      <span>无真实金钱 · 数据来自官方赛果 · <a href="/">返回服务器首页</a></span>
+    </div>
+  </footer>
+
+  <div id="toast-root" aria-live="polite"></div>
+
+  <div id="auth-modal" class="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <button type="button" class="modal-close" data-action="close-auth" aria-label="关闭登录窗口">×</button>
+      <p class="eyebrow" id="auth-eyebrow">WELCOME BACK</p>
+      <h2 id="auth-title">登录 FRCBET</h2>
+      <p class="modal-sub" id="auth-sub">登录后才能预测和进入排行榜。</p>
+      <form id="auth-form" autocomplete="on">
+        <label for="auth-username">用户名</label>
+        <input id="auth-username" name="username" type="text" maxlength="24" autocomplete="username" placeholder="3–24 位中文 / 字母 / 数字 / _ -" required>
+        <label for="auth-password">密码</label>
+        <input id="auth-password" name="password" type="password" maxlength="200" autocomplete="current-password" placeholder="至少 8 位" required>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-wide" id="auth-submit">登录</button>
+      </form>
+      <div class="auth-switch" id="auth-switch"></div>
+      <p class="modal-foot">这是公开的 FRC 预测游戏。请使用你自己的用户名和密码；不要复用重要账号的密码。</p>
+    </section>
+  </div>
+
+  <script src="static/app.js?v=1"></script>
+</body>
+</html>
