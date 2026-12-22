@@ -164,9 +164,18 @@
     return '选你预测会获胜的一方';
   }
 
+  function teamName(number) {
+    var team = state.teams && state.teams[String(number)];
+    return team ? (team.nickname || team.name || '') : '';
+  }
+
   function matchCard(m) {
     function sideButton(side) {
       var selected = m.picked_side === side;
+      var names = m[side].map(teamName).filter(Boolean);
+      var namesHtml = names.length
+        ? '<span class="side-names" title="' + esc(names.join(' · ')) + '">' + esc(names.join(' · ')) + '</span>'
+        : '';
       return '<button type="button" class="side-button ' + side + (selected ? ' is-picked' : '') + '"' +
         ' data-action="pick" data-match-key="' + esc(m.key) + '" data-side="' + side + '"' +
         ' aria-pressed="' + (selected ? 'true' : 'false') + '"' +
@@ -174,6 +183,7 @@
         '<span class="side-head"><span class="side-name"><i class="dot ' + side + '"></i>' + (side === 'red' ? 'RED · 红方' : 'BLUE · 蓝方') + '</span>' +
         '<span class="side-choice">' + (selected ? '✓ 已选' : '选这方') + '</span></span>' +
         '<span class="side-teams">' + m[side].join(' · ') + '</span>' +
+        namesHtml +
         '</button>';
     }
     return '<article class="match-card" data-match-key="' + esc(m.key) + '">' +

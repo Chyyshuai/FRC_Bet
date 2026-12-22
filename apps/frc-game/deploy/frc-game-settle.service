@@ -10,6 +10,7 @@ Group=frcapp
 WorkingDirectory=/srv/apps/frc-game
 Environment=FRC_GAME_DATA_DIR=/srv/apps/frc-game/data
 Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/frc-game.env
 ExecStart=/usr/bin/python3 /srv/apps/frc-game/app.py sync-and-settle
 TimeoutStartSec=240
 NoNewPrivileges=true

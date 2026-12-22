@@ -230,4 +230,12 @@ assert r.status_code == 401
 r = client.post("/api/login", json={"username": "nobody", "password": "whatever-pass"})
 assert r.status_code == 401
 
+# TBA team names are exposed in the public state as a lookup by team number
+con = m._connect()
+m._upsert_team(con, {"number": 6941, "nickname": "IronPulse Robotics", "name": "test school"}, ts("2027-03-11T00:00:00Z"))
+con.commit()
+con.close()
+state = client.get("/api/state").get_json()
+assert state["teams"]["6941"]["nickname"] == "IronPulse Robotics"
+
 print("FRC GAME TESTS PASSED")

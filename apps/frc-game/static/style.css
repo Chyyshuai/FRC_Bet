@@ -190,6 +190,8 @@ html[data-theme="dark"] .btn-primary { color: #07111f; }
 .is-picked .side-choice { color: var(--text); font-weight: 700; }
 .side-teams { color: var(--text); font-family: var(--mono); font-size: 12.5px; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-names { color: var(--muted); font-size: 10px; line-height: 1.35; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
 .dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; }
 .dot.red { background: var(--red); }
 .dot.blue { background: var(--blue); }

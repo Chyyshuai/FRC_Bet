@@ -114,6 +114,12 @@ CREATE TABLE IF NOT EXISTS sync_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS teams (
+    number INTEGER PRIMARY KEY,
+    nickname TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL DEFAULT '',
+    updated_at INTEGER NOT NULL
+);
 """
 
 
@@ -502,6 +508,14 @@ def _events_payload(con: sqlite3.Connection, now: int) -> list[dict]:
     ]
 
 
+def _teams_payload(con: sqlite3.Connection) -> dict:
+    """Team names from TBA, keyed by team number as a string for the browser."""
+    return {
+        str(row["number"]): {"nickname": row["nickname"], "name": row["name"]}
+        for row in con.execute("SELECT number, nickname, name FROM teams ORDER BY number")
+    }
+
+
 def _leaderboard_from_predictions(con: sqlite3.Connection, event_key: str | None) -> list[dict]:
     """Compute the live board from already-settled (non-void) predictions.
 
@@ -706,6 +720,7 @@ def build_state(event_scope: str | None = None) -> dict:
             else None
         ),
         "events": events,
+        "teams": _teams_payload(con),
         "next_event": next_event,
         "window_matches": window_matches,
         "next_match": _match_dict(next_row) if next_row is not None else None,
@@ -823,6 +838,15 @@ def _upsert_match(con: sqlite3.Connection, m: dict, now: int) -> None:
     )
 
 
+def _upsert_team(con: sqlite3.Connection, team: dict, now: int) -> None:
+    con.execute(
+        "INSERT INTO teams(number, nickname, name, updated_at) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(number) DO UPDATE SET nickname=excluded.nickname, name=excluded.name, "
+        "updated_at=excluded.updated_at",
+        (team["number"], team.get("nickname") or "", team.get("name") or "", now),
+    )
+
+
 def _sync_state_get(con: sqlite3.Connection, key: str) -> float | None:
     row = con.execute("SELECT value FROM sync_state WHERE key = ?", (key,)).fetchone()
     if row is None:
@@ -842,10 +866,17 @@ def _sync_state_set(con: sqlite3.Connection, key: str, value: str) -> None:
 
 
 def sync_now(con: sqlite3.Connection, now: int, force_events: bool = False) -> dict:
-    """Fetch event metadata and (near an event) official match schedules/results."""
-    import frc_sync
+    """Fetch event metadata and (near an event) match schedules/results.
 
-    summary: dict = {"events_synced": 0, "events_added": 0, "schedules": {}, "errors": []}
+    TBA API v3 is the preferred source for matches (UTC timestamps + official
+    results) and team names when ``TBA_API_KEY`` is configured.  The FIRST
+    Event Web HTML reader remains the fallback when no key is present.
+    """
+    import frc_sync
+    import frc_tba
+
+    summary: dict = {"events_synced": 0, "events_added": 0, "schedules": {}, "teams": {}, "errors": []}
+    api_key = (os.environ.get("TBA_API_KEY") or "").strip()
     today = _local_date(now)
     seasons = sorted({today.year, today.year + 1})
     events_to_sync: list[sqlite3.Row] = []
@@ -872,6 +903,32 @@ def sync_now(con: sqlite3.Connection, now: int, force_events: bool = False) -> d
                 con.rollback()
                 summary["errors"].append(f"events {season}: {exc}")
 
+    # Team names are useful for the match cards even before the schedule is
+    # released.  Refresh about once a day per upcoming event (cheap + stable).
+    if api_key:
+        for ev in con.execute(
+            "SELECT * FROM events WHERE end_date >= ? ORDER BY start_date ASC",
+            ((today - timedelta(days=3)).isoformat(),),
+        ).fetchall():
+            last_teams = _sync_state_get(con, f"tba_teams_synced:{ev['key']}")
+            if not force_events and last_teams is not None and now - last_teams < 24 * 3600:
+                continue
+            try:
+                raw_teams = frc_tba.fetch_event_teams(ev["key"], api_key)
+                count = 0
+                for raw in raw_teams:
+                    team = frc_tba.map_tba_team(raw)
+                    if team is not None:
+                        _upsert_team(con, team, now)
+                        count += 1
+                _sync_state_set(con, f"tba_teams_synced:{ev['key']}", str(now))
+                con.commit()
+                summary["teams"] = summary.get("teams", {})
+                summary["teams"][ev["key"]] = count
+            except Exception as exc:
+                con.rollback()
+                summary["errors"].append(f"tba teams {ev['key']}: {exc}")
+
     # Schedule pages are only needed near the event.  We refresh a few days
     # before start, while it is running, and until it is finalized.
     rows = con.execute(
@@ -882,15 +939,21 @@ def sync_now(con: sqlite3.Connection, now: int, force_events: bool = False) -> d
     events_to_sync = list(rows)
     for ev in events_to_sync:
         try:
-            matches = frc_sync.fetch_event_schedule(
-                ev["year"], ev["code"], date.fromisoformat(ev["start_date"]),
-                date.fromisoformat(ev["end_date"]), "Asia/Shanghai",
-            )
+            if api_key:
+                raw_matches = frc_tba.fetch_event_matches(ev["key"], api_key)
+                matches = frc_tba.map_tba_matches(raw_matches, ev["key"])
+                source = "tba"
+            else:
+                matches = frc_sync.fetch_event_schedule(
+                    ev["year"], ev["code"], date.fromisoformat(ev["start_date"]),
+                    date.fromisoformat(ev["end_date"]), "Asia/Shanghai",
+                )
+                source = "first"
             for m in matches:
                 _upsert_match(con, m, now)
             _sync_state_set(con, f"schedule_synced:{ev['key']}", str(now))
             con.commit()
-            summary["schedules"][ev["key"]] = len(matches)
+            summary["schedules"][ev["key"]] = {"source": source, "matches": len(matches)}
         except Exception as exc:
             con.rollback()
             summary["errors"].append(f"schedule {ev['key']}: {exc}")

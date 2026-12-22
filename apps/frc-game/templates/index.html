@@ -8,7 +8,7 @@
   <meta name="description" content="FRCBET Live：只预测接下来两小时的 FRC 比赛。用官方赛程自动开放预测，每小时结算，每个赛事结束定榜。">
   <script src="static/theme.js?v=1"></script>
   <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
-  <link rel="stylesheet" href="static/style.css?v=1">
+  <link rel="stylesheet" href="static/style.css?v=2">
 </head>
 <body>
   <header class="site-header">
@@ -129,7 +129,8 @@
           <p>一个赛事的全部比赛都有官方赛果、且官方结束日期已到，就会生成最终榜快照。之后即使有新用户注册或别的赛事继续，这个赛事的历史榜不再改变。</p>
         </article>
       </div>
-      <p class="demo-disclaimer">数据来源：<a href="https://frc-events.firstinspires.org/2027/Events/EventList" target="_blank" rel="noopener">FRC Events 官方赛程与赛果</a>；赛事跳转：
+      <p class="demo-disclaimer">数据来源：<a href="https://www.thebluealliance.com/apidocs" target="_blank" rel="noopener">The Blue Alliance API v3</a>（比赛时间、官方赛果、队伍名单）与
+        <a href="https://frc-events.firstinspires.org/2027/Events/EventList" target="_blank" rel="noopener">FRC Events 官方页面</a>（赛事元数据与后备来源）。赛事跳转：
         <a href="https://www.thebluealliance.com/events/2027" target="_blank" rel="noopener">The Blue Alliance</a>。
         账号、预测和结算记录保存在服务器的 SQLite 中；密码只保存加盐哈希。旧版 2026 上海区域赛回放仍在 <a href="replay/">/frc/replay/</a>。</p>
     </section>
@@ -163,6 +164,6 @@
     </section>
   </div>
 
-  <script src="static/app.js?v=1"></script>
+  <script src="static/app.js?v=2"></script>
 </body>
 </html>

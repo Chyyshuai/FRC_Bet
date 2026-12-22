@@ -65,6 +65,8 @@ def seed():
             },
             ts("2027-03-11T00:00:00Z"),
         )
+    for number, nickname in [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta"), (5, "Epsilon"), (6, "Zeta")]:
+        m._upsert_team(con, {"number": number, "nickname": nickname, "name": nickname + " School"}, ts("2027-03-11T00:00:00Z"))
     con.commit()
     con.close()
 
@@ -97,6 +99,7 @@ try:
         page.wait_for_function("() => document.getElementById('hero-open-count').textContent === '2'")
         assert page.locator(".match-card").count() == 2, page.locator(".match-card").count()
         assert "Q1" in page.locator("#window-matches").inner_text()
+        assert "Alpha" in page.locator("#window-matches .side-names").first.inner_text()
         print("guest window:", page.locator(".match-card .match-code").all_inner_texts())
         page.screenshot(path=str(SHOTS / "frc-live-01-guest.png"))
 
@@ -153,7 +156,7 @@ try:
 
         # per-event leaderboard tab works
         page.click('[data-action="leader-scope"][data-scope="2027cngu1"]')
-        page.wait_for_function("() => document.getElementById('leaderboard-tabs').textContent.includes('CNGU1') && document.querySelector('#leaderboard-table').textContent.includes('E2E_Alice')")
+        page.wait_for_function("() => document.querySelector('#leaderboard-head')?.textContent.includes('CNGU1') && document.querySelector('#leaderboard-table').textContent.includes('E2E_Alice')")
         assert "CNGU1" in page.locator("#leaderboard-head").inner_text()
         page.screenshot(path=str(SHOTS / "frc-live-03-leaderboard.png"))
 

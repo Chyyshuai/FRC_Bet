@@ -30,8 +30,9 @@
 
 ### 数据来源与同步
 
-- **赛程 + 赛果**：[FIRST FRC Event Web](https://frc-events.firstinspires.org/) 的公开页面（`/<season>/Events/EventList`、`/<season>/<CODE>/qualifications`、`playoffs`）。同步器用 `lxml` 解析，代码在 `apps/frc-game/frc_sync.py`；
-- **赛事跳转**：[The Blue Alliance](https://www.thebluealliance.com/)（页面上的 TBA 链接）。TBA API v3 需要 TBA 账号的 `X-TBA-Auth-Key`，没有 key 会返回 401，所以本实现不依赖它；
+- **赛程时间 + 赛果 + 队名**：[The Blue Alliance API v3](https://www.thebluealliance.com/apidocs)（`/event/<key>/matches` 的 `time` 是 UTC 计划开始时间，另有 `winning_alliance` 与两队 score；`/event/<key>/teams/simple` 给队伍昵称）。API key 只放在服务器 `/etc/frc-game.env`（root 600）并通过 `TBA_API_KEY` 环境变量注入，不进入仓库；
+- **赛事元数据 / 后备来源**：[FIRST FRC Event Web](https://frc-events.firstinspires.org/) 的公开页面（`/<season>/Events/EventList`、`qualifications`、`playoffs`）。有 `TBA_API_KEY` 时比赛数据走 TBA；没有 key 时回退到 `frc_sync.py` 的 HTML 解析；
+- 赛事卡片仍提供 [The Blue Alliance](https://www.thebluealliance.com/) 与 FIRST 官方页面的跳转链接；
 - 同步任务每 5 分钟运行一次（`frc-game-sync.timer`），只对中国区赛事、且离赛事开始 5 天内 / 比赛期间拉取赛程和赛果；
 - 结算任务每小时 :05 运行（`frc-game-settle.timer`），执行 `app.py sync-and-settle`；
 - 赛程 / 赛果是官方页面快照；预测锁定按官网公布的开始时间，赛程调整以最新同步为准。
@@ -39,7 +40,8 @@
 ### 后台构成
 
 - `app.py` — Flask 应用、注册 / 登录 / CSRF、比赛窗口、预测、排行榜、同步与结算命令；
-- `frc_sync.py` — FRC Events 官方页面抓取与解析；
+- `frc_tba.py` — TBA API v3 的 match / team 读取与映射；
+- `frc_sync.py` — FRC Events 官方页面抓取与解析（没有 TBA key 时的后备）；
 - `templates/index.html` + `static/` — 原生 HTML / CSS / JS 前端，无需构建；
 - `app.py sync` — 拉取赛事列表和（临近赛事的）官方赛程 / 赛果；
 - `app.py settle` — 结算已知赛果并冻结到期赛事的最终榜；
@@ -58,6 +60,9 @@ export FRC_GAME_COOKIE_SECURE=0
 export FRC_GAME_COOKIE_PATH=/
 gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8001 app:app
 # 浏览器打开 http://127.0.0.1:8001/
+
+# 可选：设置 TBA Read API key 后，sync 会改走 TBA API（不设置就用官方页面后备）
+export TBA_API_KEY='your-tba-read-api-key'   # 千万别提交或写进 README
 ```
 
 首次启动会自动建 SQLite schema；注册 / 登录都在页面里完成。同步真实官方数据：
@@ -73,6 +78,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 
 - Gunicorn 监听 `127.0.0.1:8001`，Caddy 的 `/frc/*` 反代到它；`/frc/replay/*` 仍指向旧的静态回放；`/private/*` 指向 Private Space；
 - systemd：`frc-game.service`、`frc-game-sync.timer`、`frc-game-settle.timer`；
+- TBA key：`/etc/frc-game.env`（root:root 600，`TBA_API_KEY=…`），由 sync / settle 的 systemd 单元通过 `EnvironmentFile` 读取；
 - 数据目录 `/srv/apps/frc-game/data/`（`frcbet.db`、`secret_key`，属 `frcapp`，700）；
 - 域名暂未备案成功时，服务单元里显式设置了 `FRC_GAME_COOKIE_SECURE=0`，并保留 `http://47.117.60.253` 的 HTTP 入口；备案通过、HTTPS 域名生效后，把这个环境变量改成 `1`（或删掉，代码默认就是 True）并重启 `frc-game.service`；
 - 备份：服务器的夜间脚本 `frc-backup.sh` 会为 `frcbet.db` 做一致性 SQLite 快照，并排除运行中的 DB / WAL / `secret_key`（快照保留 14 天）。
@@ -111,7 +117,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 .
 ├─ apps/
 │  ├─ frc-game/            # FRCBET Live：Flask + SQLite（当前主线）
-│  │  ├─ app.py / frc_sync.py / requirements.txt
+│  │  ├─ app.py / frc_tba.py / frc_sync.py / requirements.txt
 │  │  ├─ templates/index.html
 │  │  ├─ static/{app.js,style.css,theme.js,favicon.svg}
 │  │  └─ deploy/*.service / *.timer
@@ -121,7 +127,8 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 ├─ scripts/build_frc_demo_data.py
 ├─ tests/
 │  ├─ test_frc_game.py     # auth / window / settlement / final board
-│  ├─ test_frc_sync.py     # 官方页面解析器
+│  ├─ test_frc_sync.py     # 官方页面解析器（后备）
+│  ├─ test_frc_tba.py      # TBA API v3 映射
 │  ├─ ui_check_frc_game.py # 临时 DB + 假时钟的 Playwright E2E
 │  ├─ ui_check_frc_demo.py # 旧回放（已部署地址）
 │  ├─ test_private_app.py / test_migration.py
@@ -136,6 +143,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 ```bash
 python3 tests/test_frc_game.py
 python3 tests/test_frc_sync.py
+python3 tests/test_frc_tba.py
 python3 tests/ui_check_frc_game.py   # 需 Playwright + Edge，自动起临时服务，不动线上数据
 python3 tests/test_private_app.py
 python3 tests/test_migration.py
