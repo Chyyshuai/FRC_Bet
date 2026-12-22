@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / ".tools"))
 from playwright.sync_api import sync_playwright
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-BASE = os.environ.get("PRIVATE_TEST_BASE", "http://47.117.60.253/private/")
+BASE = os.environ.get("PRIVATE_TEST_BASE", "https://shuibuxing.com.cn/private/")
 SHOTS = ROOT / "tests" / "shots"
 SHOTS.mkdir(parents=True, exist_ok=True)
 

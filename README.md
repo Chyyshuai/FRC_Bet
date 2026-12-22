@@ -6,8 +6,8 @@
 
 ## Live Demo
 
-- **FRCBET · 2026 上海区域赛数据回放**：<http://47.117.60.253/frc/>
-- 入口页：<http://47.117.60.253/>
+- **FRCBET · 2026 上海区域赛数据回放**：<https://shuibuxing.com.cn/frc/>
+- 入口页：<https://shuibuxing.com.cn/>
 
 <img src="docs/screenshots/frc-demo-light.png" width="760" alt="FRCBET 回放 Demo（浅色）">
 
@@ -63,6 +63,8 @@
 ### 2. Private Space — Notion 风格 Past Paper Tracker
 
 `apps/private/` 是一个 Flask + SQLite 的单用户应用，部署时挂在 `/private/` 路径下。
+
+> 它也有一个独立的开源仓库（MIT）：[Chyyshuai/pastpaper-tracker](https://github.com/Chyyshuai/pastpaper-tracker)。日常开发、部署和 issue 以独立仓库为主；本仓库中的副本是早期 monorepo 版本。
 
 - 侧边栏：`EDX` 大表（全部试卷）+ 小表 `S1` / `M1` / `D1` / `FP3`，可新建其他小表；
 - 字段：单元、年份（2022–2027）、月份（`01` / `06` / `10`）、卷别（全球卷 / A卷·国内卷）、分数、完成日期、Status、备注；

@@ -25,6 +25,14 @@ DATA_DIR = os.environ.get("PRIVATE_DATA_DIR") or os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "pastpapers.db")
 SECRET_PATH = os.path.join(DATA_DIR, "secret_key")
 
+
+def _env_flag(name: str, default: bool) -> bool:
+    """Read a boolean env var; unset means the secure production default."""
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off", ""}
+
 STATUSES = [
     {"key": "pending", "zh": "待完成", "en": "Pending", "label": "待完成 · Pending", "color": "gray"},
     {"key": "to_mark", "zh": "待批改", "en": "To be marked", "label": "待批改 · To be marked", "color": "amber"},
@@ -193,8 +201,10 @@ app.config.update(
     SESSION_COOKIE_NAME="frc_private",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=False,  # plain HTTP on the IP for now; switch to True once HTTPS is on
-    SESSION_COOKIE_PATH="/private",
+    # Production defaults assume HTTPS at https://<your-domain>/private/.
+    # For plain-HTTP local development only: PRIVATE_COOKIE_SECURE=0, PRIVATE_COOKIE_PATH=/.
+    SESSION_COOKIE_SECURE=_env_flag("PRIVATE_COOKIE_SECURE", True),
+    SESSION_COOKIE_PATH=os.environ.get("PRIVATE_COOKIE_PATH", "/private"),
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     MAX_CONTENT_LENGTH=128 * 1024,
 )

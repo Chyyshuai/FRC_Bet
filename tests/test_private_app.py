@@ -19,6 +19,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 # Test client requests hit /api/... without Caddy's /private prefix, so use a
 # root cookie path just for the local test. Production uses /private.
 appmod.app.config["SESSION_COOKIE_PATH"] = "/"
+appmod.app.config["SESSION_COOKIE_SECURE"] = False
 
 def set_password(pw):
     con = sqlite3.connect(appmod.DB_PATH)
