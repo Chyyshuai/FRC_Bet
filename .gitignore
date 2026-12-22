@@ -1,0 +1,13 @@
+# Private credentials, local tools and deployment-only data
+.ssh/
+.tools/
+.secrets/
+.venv/
+deploy/
+*.db
+SERVER.md
+tests/shots/
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,22 @@
+[Unit]
+Description=FRC Private Space (Past Paper Tracker)
+After=network.target
+
+[Service]
+Type=simple
+User=frcapp
+Group=frcapp
+WorkingDirectory=/srv/apps/private
+Environment=PRIVATE_DATA_DIR=/srv/apps/private/data
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8000 --timeout 30 --access-logfile - --error-logfile - app:app
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/srv/apps/private/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>FRCBET · 2026 上海区域赛数据回放（Demo）</title>
+  <meta name="description" content="FRCBET 演示版：用 2026 上海区域赛的 50 支队伍、74 场真实比赛数据，回放一个用竞猜币预测 FRC 红蓝胜负的预测游戏。">
+  <script src="theme.js?v=1"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="FRCBET Demo 首页">
+        <span class="brand-mark">FB</span>
+        <span class="brand-name">FRCBET</span>
+        <span class="demo-tag">DEMO</span>
+      </a>
+      <nav class="main-nav" aria-label="页面导航">
+        <a href="#simulation">模拟盘</a>
+        <a href="#events2027">2027 正赛</a>
+        <a href="#how">玩法与数据</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-button" id="theme-toggle" data-action="theme" aria-label="切换浅色 / 深色模式" title="切换浅色 / 深色模式">☾</button>
+        <button type="button" class="text-button" data-action="reset">重置演示</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">FRC 数据回放 · 2026 SHANGHAI REGIONAL</p>
+        <h1 id="hero-title">用真实赛果，<br><span class="grad">先跑一遍 FRC 竞猜。</span></h1>
+        <p class="hero-sub">2027 的 CNGU1 / CNGU2 还没开赛。先用 <strong>2026 上海区域赛</strong>的 50 支队伍、74 场比赛回放：赛前评分来自 Statbotics 的 EPA，赛果来自 The Blue Alliance 的官方记录，赔率由评分模型逐场更新。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#simulation">开始模拟 <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="#events2027">查看 2027 正赛</a>
+        </div>
+        <ul class="hero-facts" aria-label="模拟数据概览">
+          <li><strong>50</strong> 支真实队伍</li>
+          <li><strong>74</strong> 场真实比赛</li>
+          <li><strong>59</strong> 场资格赛</li>
+        </ul>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-card">
+          <div class="art-head">
+            <span class="art-side"><i class="dot red"></i>RED · ALLIANCE 1</span>
+            <span class="art-vs">VS</span>
+            <span class="art-side blue-side">ALLIANCE 2<i class="dot blue"></i></span>
+          </div>
+          <div class="art-score"><span class="red-text">515</span><small>:</small><span class="blue-text">173</span></div>
+          <div class="art-bar"><span style="width:75%"></span></div>
+          <div class="art-caption"><span>Finals 2 · 2026 Shanghai Regional</span><span>Regional Winners 8214 · 6941 · 10526</span></div>
+        </div>
+        <div class="art-chip chip-one">Statbotics · 赛前 EPA</div>
+        <div class="art-chip chip-two">The Blue Alliance · 官方赛果</div>
+        <div class="art-grid" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section id="simulation" class="section" aria-label="模拟盘">
+      <div id="event-bar" class="event-bar"></div>
+      <div class="dashboard">
+        <div id="account-card" class="panel account-card"></div>
+        <div id="scorecard" class="panel score-card"></div>
+      </div>
+
+      <div id="matches" class="matches-block">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">MATCH REPLAY</p>
+            <h2>比赛大厅</h2>
+            <p class="section-sub" id="match-sub"></p>
+          </div>
+          <div class="match-head-actions">
+            <button type="button" class="btn btn-secondary" id="simulate-next" data-action="simulate">模拟下一场</button>
+          </div>
+        </div>
+        <div id="matches-grid" class="matches-grid"></div>
+        <div id="recent-results" class="recent-results"></div>
+      </div>
+    </section>
+
+    <section id="events2027" class="section" aria-labelledby="events2027-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">2027 SEASON · GUANGZHOU</p>
+          <h2 id="events2027-title">2027 正赛：CNGU1 与 CNGU2</h2>
+          <p class="section-sub">这是两场<strong>独立的广州区域赛</strong>，不是两个竞猜房间。两场都在广州南沙，相隔一周。</p>
+        </div>
+      </div>
+      <div id="events-2027" class="upcoming-grid"></div>
+      <p class="demo-disclaimer">CNGU1 是 <strong>Guangzhou Regional</strong>（3 月 11–14 日，Week 2，页面显示 34 支队伍报名）；CNGU2 是 <strong>Tiangong Regional</strong>（3 月 18–21 日，Week 3，页面显示 35 支队伍报名）。两场赛事页面目前都还未开始，没有赛果和赛程，所以本页先用 2026 上海区域赛（2026cnsh）做数据回放。</p>
+    </section>
+
+    <section id="how" class="section" aria-labelledby="how-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">HOW IT WORKS</p>
+          <h2 id="how-title">玩法、算法与数据来源</h2>
+          <p class="section-sub">一个用免费竞猜币玩的预测游戏，不涉及真实金钱。</p>
+        </div>
+      </div>
+      <div class="how-grid">
+        <article class="how-card">
+          <div class="how-icon coin">C</div>
+          <h3>每日竞猜币</h3>
+          <p>演示初始 500 币，每天可领 100。竞猜币不能充值、不能提现、不能转让，只用于这里的娱乐和回测。右上角「重置演示」可清空回放和余额。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon target">⌖</div>
+          <h3>只猜红蓝胜负</h3>
+          <p>每场一次，可选 10 / 25 / 50 / 100 币；下注时赔率立即锁定。大厅只展示接下来的 4 场可竞猜比赛，点「模拟下一场」按 TBA 真实赛果结算，再放出下一场。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon sigma">Σ</div>
+          <h3>评分 → 概率 → 赔率</h3>
+          <p>初始评分取 Statbotics 的赛前 EPA。每场红蓝各队评分求和后取 logistic：<code>p = 1 / (1 + e<sup>−Δ/80</sup>)</code>；裁剪到 20%–80% 后，赔率 <code>= 1 / p</code>。结算后每队 <code>评分 += 6 × (实际 − 预期)</code>。</p>
+        </article>
+        <article class="how-card">
+          <div class="how-icon refresh">↻</div>
+          <h3>真实数据回测</h3>
+          <p>74 场的队伍、比分、胜负全部来自 TBA，与 Statbotics 镜像逐场核对无差异。全部回放时本模型 Brier ≈ 0.229、命中率 64.9%；Statbotics 自己的逐场赛前概率 Brier ≈ 0.194，只作为页面上的对照，不用来算赔率。</p>
+        </article>
+      </div>
+      <p class="demo-disclaimer">数据来源：<a href="https://www.thebluealliance.com/event/2026cnsh" target="_blank" rel="noopener">The Blue Alliance · 2026 Shanghai Regional</a>（赛程、赛果、最终排名）与 <a href="https://www.statbotics.io/event/2026cnsh" target="_blank" rel="noopener">Statbotics · 2026cnsh</a>（赛前 EPA、逐场胜率对照）。抓取时间 2026-12-22；当时官方 Statbotics REST API 返回 500，使用了社区镜像并通过 TBA 逐场校验。DEMO 的所有下注状态只保存在当前浏览器的 localStorage。</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span><strong>FRCBET</strong> · FRC 预测游戏的早期 Demo</span>
+      <span>无真实金钱 · 数据仅保存在本机浏览器 · <a href="/">返回服务器首页</a></span>
+    </div>
+  </footer>
+
+  <div id="toast-root" aria-live="polite"></div>
+  <script src="data.js?v=1"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>

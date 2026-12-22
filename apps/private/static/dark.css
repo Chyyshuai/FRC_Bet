@@ -1,0 +1,154 @@
+/* Notion-like dark palette for Private Space. Activated by <html data-theme="dark">. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #191919;
+  --sidebar: #202020;
+  --sidebar-hover: #2b2b2b;
+  --sidebar-active: #323232;
+  --text: #e8e8e5;
+  --muted: #a0a09c;
+  --faint: #7d7d79;
+  --border: #2d2d2c;
+  --border-strong: #3e3e3b;
+  --hover: #252524;
+  --blue: #4c9aff;
+  --blue-dark: #347fd6;
+  --blue-soft: #1c2b3d;
+  --danger: #f09588;
+  --green: #68b88a;
+}
+
+html[data-theme="dark"] ::selection { background: #2f4d6e; color: #fff; }
+html[data-theme="dark"] .boot-screen { background: var(--sidebar); }
+html[data-theme="dark"] .spinner { border-color: #3a3a38; border-top-color: #c4c4bf; }
+
+/* login */
+html[data-theme="dark"] .login-screen {
+  background:
+    radial-gradient(900px 500px at 12% 0%, #242424 0%, rgba(25, 25, 25, 0) 60%),
+    radial-gradient(800px 500px at 95% 100%, #1d2230 0%, rgba(25, 25, 25, 0) 60%),
+    var(--sidebar);
+}
+html[data-theme="dark"] .login-card { background: #202020; border-color: var(--border); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .login-logo { background: #e8e8e5; color: #191919; }
+html[data-theme="dark"] .login-input { background: #272727; border-color: var(--border-strong); color: var(--text); }
+html[data-theme="dark"] .login-input::placeholder { color: #6f6f6b; }
+html[data-theme="dark"] .login-btn { background: #e8e8e5; color: #191919; }
+html[data-theme="dark"] .login-btn:hover { background: #ffffff; }
+html[data-theme="dark"] .login-error { color: #f09588; }
+html[data-theme="dark"] .login-foot { border-top-color: var(--border); }
+
+/* sidebar */
+html[data-theme="dark"] .sidebar { border-right-color: #2b2b2a; }
+html[data-theme="dark"] .ws-icon { background: #e8e8e5; color: #191919; }
+html[data-theme="dark"] .section-head { color: #858581; }
+html[data-theme="dark"] .icon-btn { color: #8e8e89; }
+html[data-theme="dark"] .icon-btn:hover { background: #303030; color: var(--text); }
+html[data-theme="dark"] .nav-item { color: #bcbcb7; }
+html[data-theme="dark"] .nav-item.active { color: #f2f2ee; }
+html[data-theme="dark"] .nav-item > .ico { color: #8f8f8a; }
+html[data-theme="dark"] .nav-count { color: #7e7e7a; }
+html[data-theme="dark"] .sidebar-foot { border-top-color: #2e2e2c; }
+html[data-theme="dark"] .foot-btn { color: #9d9d98; }
+html[data-theme="dark"] .foot-btn:hover { color: var(--text); }
+
+/* topbar + page chrome */
+html[data-theme="dark"] .topbar { background: rgba(25, 25, 25, .92); }
+html[data-theme="dark"] .crumb-sep { color: #555552; }
+html[data-theme="dark"] .crumb-current { color: #bfbfba; }
+html[data-theme="dark"] .page-icon { background: #292929; color: #b2b2ad; }
+html[data-theme="dark"] .page-sub { color: var(--muted); }
+
+/* toolbar + buttons */
+html[data-theme="dark"] .search-input, html[data-theme="dark"] .tool-select { background: #252525; border-color: var(--border-strong); color: #d6d6d1; }
+html[data-theme="dark"] .search-input::placeholder { color: #73736f; }
+html[data-theme="dark"] .search-box > .ico { color: #83837e; }
+html[data-theme="dark"] .btn.secondary { background: #252525; border-color: var(--border-strong); color: #d5d5d0; }
+html[data-theme="dark"] .btn.secondary:hover { background: #2d2d2c; }
+html[data-theme="dark"] .btn.primary { background: #2f7edb; color: #fff; }
+html[data-theme="dark"] .btn.primary:hover { background: #3b8be8; }
+html[data-theme="dark"] .btn.danger-ghost:hover { background: #3a2522; }
+
+/* overview cards */
+html[data-theme="dark"] .unit-card { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .unit-card:hover { border-color: #454542; box-shadow: 0 2px 9px rgba(0, 0, 0, .25); }
+html[data-theme="dark"] .unit-progress { background: #30302e; }
+html[data-theme="dark"] .unit-progress > span { background: #4f9f73; }
+
+/* accent badges */
+html[data-theme="dark"] .accent-blue { background-color: #203a56; color: #8dc5ff; }
+html[data-theme="dark"] .accent-orange { background-color: #49351f; color: #ffb86b; }
+html[data-theme="dark"] .accent-green { background-color: #213d2c; color: #8ddba9; }
+html[data-theme="dark"] .accent-violet { background-color: #34294a; color: #c8adff; }
+html[data-theme="dark"] .accent-rose { background-color: #442a35; color: #ffa8c5; }
+html[data-theme="dark"] .accent-teal { background-color: #1f3d3d; color: #7fe0dd; }
+html[data-theme="dark"] .accent-yellow { background-color: #3f3919; color: #f1d87c; }
+
+/* database table */
+html[data-theme="dark"] .table-shell { background: #1d1d1d; border-color: var(--border); scrollbar-color: #4a4a47 transparent; }
+html[data-theme="dark"] .db-table th { background: #242424; color: #8f8f8a; border-bottom-color: #2c2c2a; border-right-color: #2c2c2a; }
+html[data-theme="dark"] .db-table th .th-en { color: #6f6f6b; }
+html[data-theme="dark"] .db-table td { background: #1d1d1d; border-bottom-color: #282827; border-right-color: #282827; }
+html[data-theme="dark"] .db-table tbody tr:hover td, html[data-theme="dark"] .db-table tbody tr:focus-within td { background: #232322; }
+html[data-theme="dark"] .cell-input { color: var(--text); }
+html[data-theme="dark"] .cell-input:hover { background: #292929; }
+html[data-theme="dark"] .cell-input:focus { background: #191919 !important; }
+html[data-theme="dark"] .cell-input::placeholder { color: #5e5e5a; }
+html[data-theme="dark"] .date-input { color: #a8a8a3; }
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .55; }
+html[data-theme="dark"] .notes-button { color: #c0c0bb; }
+html[data-theme="dark"] .notes-button:hover { background: #292929; }
+html[data-theme="dark"] .notes-button.is-empty { color: #666662; }
+html[data-theme="dark"] .row-icon-btn { color: #7b7b76; }
+html[data-theme="dark"] .row-icon-btn:hover { background: #2c2c2b; color: #d0d0cb; }
+html[data-theme="dark"] .row-delete-btn:hover { background: #3a2522; color: #ff9d8d; }
+html[data-theme="dark"] .add-row td { background: #1d1d1d !important; }
+html[data-theme="dark"] .add-row-btn { color: #7c7c78; }
+html[data-theme="dark"] .add-row-btn:hover { background: #252524; color: #b7b7b2; }
+html[data-theme="dark"] .empty-icon { background: #262626; color: #8e8e89; }
+
+/* status pills */
+html[data-theme="dark"] .st-finished { background-color: #214132; color: #81d4a5; }
+html[data-theme="dark"] .st-pending { background-color: #2f2f2e; color: #b9b9b4; }
+html[data-theme="dark"] .st-to_mark { background-color: #453817; color: #f0c667; }
+html[data-theme="dark"] .st-marking { background-color: #21354a; color: #82baf0; }
+html[data-theme="dark"] .st-to_fix { background-color: #482a26; color: #ffa190; }
+html[data-theme="dark"] .st-fixed { background-color: #342a4b; color: #c6adff; }
+
+/* month / year / paper selects */
+html[data-theme="dark"] .month-select.month-none { background-color: #30302e; color: #bdbdb8; }
+html[data-theme="dark"] .month-select.month-01 { background-color: #203653; color: #8ec2ff; }
+html[data-theme="dark"] .month-select.month-06 { background-color: #213f2f; color: #88d6a6; }
+html[data-theme="dark"] .month-select.month-10 { background-color: #372c4d; color: #cbb3ff; }
+html[data-theme="dark"] .year-select { background-color: #243242; color: #9ec6ed; }
+html[data-theme="dark"] .variant-select.variant-global { background-color: #243242; color: #9ec6ed; }
+html[data-theme="dark"] .variant-select.variant-regional_a { background-color: #49351e; color: #ffb972; }
+html[data-theme="dark"] .unit-select option, html[data-theme="dark"] .status-select option,
+html[data-theme="dark"] .month-select option, html[data-theme="dark"] .year-select option,
+html[data-theme="dark"] .variant-select option, html[data-theme="dark"] .field select option {
+  background: #2b2b2b; color: #e7e7e3;
+}
+html[data-theme="dark"] .status-select, html[data-theme="dark"] .month-select,
+html[data-theme="dark"] .variant-select, html[data-theme="dark"] .year-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a8a8a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* modal, drawer, form fields */
+html[data-theme="dark"] .overlay { background: rgba(0, 0, 0, .58); }
+html[data-theme="dark"] .drawer { background: #202020; box-shadow: -18px 0 60px rgba(0, 0, 0, .45); }
+html[data-theme="dark"] .dialog { background: #222222; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .field input, html[data-theme="dark"] .field select, html[data-theme="dark"] .field textarea {
+  background: #272727; border-color: var(--border-strong); color: var(--text);
+}
+html[data-theme="dark"] .field input::placeholder, html[data-theme="dark"] .field textarea::placeholder { color: #72726e; }
+html[data-theme="dark"] .field input:focus, html[data-theme="dark"] .field select:focus, html[data-theme="dark"] .field textarea:focus {
+  background: #1d1d1d;
+}
+html[data-theme="dark"] .form-error { color: #f09588; }
+
+/* mobile */
+html[data-theme="dark"] .mobile-topbar { background: rgba(25, 25, 25, .94); border-bottom-color: var(--border); }
+
+/* toast */
+html[data-theme="dark"] .toast { background: #e8e8e5; color: #191919; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
+html[data-theme="dark"] .toast.error { background: #b43c2b; color: #fff; }
