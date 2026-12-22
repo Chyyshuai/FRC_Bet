@@ -7,6 +7,7 @@ Single-user password gate; all data stays on the user's own server.
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import re
 import secrets
@@ -88,6 +89,16 @@ CREATE INDEX IF NOT EXISTS idx_papers_unit ON papers(unit_id);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS unit_goals (
+    unit_id INTEGER PRIMARY KEY REFERENCES units(id) ON DELETE CASCADE,
+    start_year INTEGER NOT NULL,
+    end_year INTEGER NOT NULL,
+    months TEXT NOT NULL DEFAULT '[]',
+    variants TEXT NOT NULL DEFAULT '[]',
+    target_count INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 """
 
@@ -343,6 +354,106 @@ def clean_paper_fields(db: sqlite3.Connection, data, partial: bool) -> dict:
     return out
 
 
+def clean_goal_fields(data) -> dict:
+    """Validate a per-unit goal: a year range, optional month/variant narrows,
+    and an optional manual target count (None = use recorded papers in range)."""
+    if not isinstance(data, dict):
+        raise ApiError("请求格式不正确")
+    start = _year(data.get("start_year"))
+    end = _year(data.get("end_year"))
+    if start is None or end is None:
+        raise ApiError("请选择起始年份和结束年份")
+    if start > end:
+        raise ApiError("起始年份不能晚于结束年份")
+    months = data.get("months", [])
+    if not isinstance(months, list):
+        raise ApiError("月份筛选格式不正确")
+    for value in months:
+        if not isinstance(value, str) or value not in MONTH_KEYS:
+            raise ApiError("月份只能选择 01、06 或 10")
+    months = [m["key"] for m in MONTHS if m["key"] in set(months)]
+    variants = data.get("variants", [])
+    if not isinstance(variants, list):
+        raise ApiError("卷别筛选格式不正确")
+    for value in variants:
+        if not isinstance(value, str) or value not in VARIANT_KEYS:
+            raise ApiError("卷别只能选择全球卷或 A卷")
+    variants = [v["key"] for v in PAPER_VARIANTS if v["key"] in set(variants)]
+    target = data.get("target_count")
+    if target in (None, ""):
+        target = None
+    elif isinstance(target, bool):
+        raise ApiError("目标份数格式不正确")
+    elif isinstance(target, int):
+        pass
+    elif isinstance(target, str) and target.strip().isdigit():
+        target = int(target.strip())
+    else:
+        raise ApiError("目标份数需为整数")
+    if target is not None and not (1 <= target <= 999):
+        raise ApiError("目标份数需在 1–999 之间")
+    return {
+        "start_year": start,
+        "end_year": end,
+        "months": months,
+        "variants": variants,
+        "target_count": target,
+    }
+
+
+def _goal_matches(goal: dict, paper: sqlite3.Row | dict) -> bool:
+    year = paper["year"]
+    if year is None or not (goal["start_year"] <= year <= goal["end_year"]):
+        return False
+    if goal["months"] and (paper["month"] or "") not in goal["months"]:
+        return False
+    if goal["variants"] and (paper["variant"] or "global") not in goal["variants"]:
+        return False
+    return True
+
+
+def _goal_progress(db: sqlite3.Connection, unit_id: int, goal: dict) -> dict:
+    papers = db.execute(
+        "SELECT year, month, variant, status FROM papers WHERE unit_id = ?", (unit_id,)
+    ).fetchall()
+    matched = [p for p in papers if _goal_matches(goal, p)]
+    finished = sum(1 for p in matched if p["status"] == "finished")
+    target = goal["target_count"] if goal["target_count"] is not None else len(matched)
+    percent = min(100, round(finished / target * 100)) if target else 0
+    return {
+        "finished": finished,
+        "matched": len(matched),
+        "target": target,
+        "percent": percent,
+    }
+
+
+def fetch_goal(db: sqlite3.Connection, unit_id: int) -> dict | None:
+    row = db.execute("SELECT * FROM unit_goals WHERE unit_id = ?", (unit_id,)).fetchone()
+    if row is None:
+        return None
+    try:
+        months = json.loads(row["months"] or "[]")
+    except (ValueError, TypeError):
+        months = []
+    try:
+        variants = json.loads(row["variants"] or "[]")
+    except (ValueError, TypeError):
+        variants = []
+    goal = {
+        "unit_id": unit_id,
+        "start_year": row["start_year"],
+        "end_year": row["end_year"],
+        "months": [m for m in months if m in MONTH_KEYS],
+        "variants": [v for v in variants if v in VARIANT_KEYS],
+        "target_count": row["target_count"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+    goal["progress"] = _goal_progress(db, unit_id, goal)
+    return goal
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -528,12 +639,13 @@ def fetch_paper(db: sqlite3.Connection, paper_id: int) -> dict | None:
 @login_required
 def api_data():
     db = get_db()
-    units = [
-        dict(r)
-        for r in db.execute(
-            "SELECT id, name, accent, position FROM units ORDER BY position, id"
-        ).fetchall()
-    ]
+    units = []
+    for r in db.execute(
+        "SELECT id, name, accent, position FROM units ORDER BY position, id"
+    ).fetchall():
+        unit = dict(r)
+        unit["goal"] = fetch_goal(db, unit["id"])
+        units.append(unit)
     papers = [
         dict(r)
         for r in db.execute(
@@ -636,7 +748,51 @@ def api_create_unit():
             "SELECT id, name, accent, position FROM units WHERE id = ?", (cur.lastrowid,)
         ).fetchone()
     )
+    unit["goal"] = None
     return jsonify(ok=True, unit=unit), 201
+
+
+@app.put("/api/units/<int:unit_id>/goal")
+@login_required
+def api_set_unit_goal(unit_id: int):
+    db = get_db()
+    if not db.execute("SELECT 1 FROM units WHERE id = ?", (unit_id,)).fetchone():
+        return json_error("单元不存在", 404)
+    try:
+        fields = clean_goal_fields(request.get_json(silent=True))
+    except ApiError as exc:
+        return json_error(str(exc), 400)
+    stamp = now_iso()
+    db.execute(
+        "INSERT INTO unit_goals(unit_id, start_year, end_year, months, variants, target_count, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(unit_id) DO UPDATE SET start_year = excluded.start_year, end_year = excluded.end_year, "
+        "months = excluded.months, variants = excluded.variants, target_count = excluded.target_count, "
+        "updated_at = excluded.updated_at",
+        (
+            unit_id,
+            fields["start_year"],
+            fields["end_year"],
+            json.dumps(fields["months"], ensure_ascii=False),
+            json.dumps(fields["variants"], ensure_ascii=False),
+            fields["target_count"],
+            stamp,
+            stamp,
+        ),
+    )
+    db.commit()
+    return jsonify(ok=True, goal=fetch_goal(db, unit_id))
+
+
+@app.delete("/api/units/<int:unit_id>/goal")
+@login_required
+def api_delete_unit_goal(unit_id: int):
+    db = get_db()
+    if not db.execute("SELECT 1 FROM units WHERE id = ?", (unit_id,)).fetchone():
+        return json_error("单元不存在", 404)
+    db.execute("DELETE FROM unit_goals WHERE unit_id = ?", (unit_id,))
+    db.commit()
+    return jsonify(ok=True, goal=None)
 
 
 # ---------------------------------------------------------------------------

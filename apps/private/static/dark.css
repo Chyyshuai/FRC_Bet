@@ -152,3 +152,30 @@ html[data-theme="dark"] .mobile-topbar { background: rgba(25, 25, 25, .94); bord
 /* toast */
 html[data-theme="dark"] .toast { background: #e8e8e5; color: #191919; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
 html[data-theme="dark"] .toast.error { background: #b43c2b; color: #fff; }
+
+/* clickable column filters */
+html[data-theme="dark"] .th-button:hover { background: #2b2b2a; color: var(--text); }
+html[data-theme="dark"] .filter-th.has-filter .th-button,
+html[data-theme="dark"] .filter-th.is-open .th-button { color: var(--blue); }
+html[data-theme="dark"] .th-filter-indicator { color: #777772; }
+html[data-theme="dark"] .filter-th.has-filter .th-filter-indicator { color: #0b1a2a; }
+html[data-theme="dark"] .column-filter-row td { background: #242423 !important; border-bottom-color: var(--border); }
+html[data-theme="dark"] .filter-option { background: #2b2b2a; border-color: var(--border-strong); color: #d6d6d1; }
+html[data-theme="dark"] .filter-option.is-checked { background: #1c2b3d; border-color: var(--blue); color: #9fc6ff; }
+html[data-theme="dark"] .filter-date-row { border-top-color: var(--border); }
+html[data-theme="dark"] .filter-date-row input { background: #2b2b2a; border-color: var(--border-strong); color: var(--text); }
+html[data-theme="dark"] .filter-chip { border-color: #2e4a6a; background: #1d3047; color: #9fc6ff; }
+html[data-theme="dark"] .filter-clear-btn:hover, html[data-theme="dark"] .link-btn:hover { background: #1c2b3d; }
+html[data-theme="dark"] .goal-overview { background: #1b2838; border-color: #284463; }
+html[data-theme="dark"] .goal-overview.is-empty { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .goal-overview strong { color: var(--text); }
+html[data-theme="dark"] .goal-card { background: #1b2838; border-color: #284463; }
+html[data-theme="dark"] .goal-card.is-unset { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .goal-card.is-done { background: #1b2c24; border-color: #2d5642; }
+html[data-theme="dark"] .goal-card-icon { background: #203a56; color: #8dc5ff; }
+html[data-theme="dark"] .goal-progress { background: #263545; }
+html[data-theme="dark"] .goal-progress > span { background: #4f9f73; }
+html[data-theme="dark"] .goal-percent { color: #8ddba9; }
+html[data-theme="dark"] .unit-card-goal { color: #8eb8e0; }
+html[data-theme="dark"] .check-pill { background: #2a2a2a; border-color: var(--border-strong); color: #d0d0cb; }
+html[data-theme="dark"] .check-pill:has(input:checked) { background: #1c2b3d; border-color: var(--blue); color: #9fc6ff; }

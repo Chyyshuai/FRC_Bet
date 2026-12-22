@@ -12,10 +12,26 @@
     years: [],
     view: 'edx',
     search: '',
-    statusFilter: 'all',
+    filters: emptyFilters(),
+    filterMenu: null,
+    completedFrom: '',
+    completedTo: '',
     sort: 'term_desc',
     sidebarOpen: false
   };
+
+  var FILTER_COLUMNS = ['unit', 'year', 'month', 'variant', 'status', 'score', 'completed', 'notes'];
+
+  function emptyFilters() {
+    return { unit: [], year: [], month: [], variant: [], status: [], score: [], completed: [], notes: [] };
+  }
+
+  function resetColumnFilters() {
+    state.filters = emptyFilters();
+    state.completedFrom = '';
+    state.completedTo = '';
+    state.filterMenu = null;
+  }
 
   var ICONS = {
     search: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>',
@@ -30,7 +46,9 @@
     key: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="3.5"/><path d="M10.7 12.5L19 4.2M15.3 7.8l3.2 3.2M18 5.1l2 2"/></svg>',
     logout: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',
     moon: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.8A8.6 8.6 0 019.2 3.5a7.2 7.2 0 1011.3 11.3z"/></svg>',
-    sun: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.4 4.4l1.4 1.4M18.2 18.2l1.4 1.4M2.5 12h2M19.5 12h2M4.4 19.6l1.4-1.4M18.2 5.8l1.4-1.4"/></svg>'
+    sun: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.4 4.4l1.4 1.4M18.2 18.2l1.4 1.4M2.5 12h2M19.5 12h2M4.4 19.6l1.4-1.4M18.2 5.8l1.4-1.4"/></svg>',
+    target: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg>',
+    download: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 20h15"/></svg>'
   };
 
   var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -174,11 +192,84 @@
     });
   }
 
+  function filterValue(paper, col) {
+    if (col === 'unit') return paper.unit_id === null || paper.unit_id === undefined ? '' : String(paper.unit_id);
+    if (col === 'year') return paper.year === null || paper.year === undefined ? 'none' : String(paper.year);
+    if (col === 'month') return paper.month || 'none';
+    if (col === 'variant') return paper.variant || 'global';
+    if (col === 'status') return paper.status || '';
+    if (col === 'score') return String(paper.score || '').trim() ? 'has' : 'empty';
+    if (col === 'completed') return String(paper.completed_on || '').trim() ? 'has' : 'empty';
+    if (col === 'notes') return String(paper.notes || '').trim() ? 'has' : 'empty';
+    return '';
+  }
+
+  function filterOptionLabel(col, value) {
+    if (col === 'unit') {
+      var unit = state.units.find(function (u) { return String(u.id) === String(value); });
+      return unit ? unit.name : String(value);
+    }
+    if (col === 'year') return value === 'none' ? '未填年份' : String(value);
+    if (col === 'month') {
+      if (value === 'none') return '未填月份';
+      var month = state.months.find(function (m) { return m.key === value; });
+      return month ? month.label : String(value);
+    }
+    if (col === 'variant') {
+      var variant = state.variants.find(function (v) { return v.key === value; });
+      return variant ? variant.label : String(value);
+    }
+    if (col === 'status') {
+      var status = state.statuses.find(function (s) { return s.key === value; });
+      return status ? status.label : String(value);
+    }
+    if (col === 'score') return value === 'has' ? '已填分数' : '未填分数';
+    if (col === 'completed') return value === 'has' ? '已填日期' : '未填日期';
+    if (col === 'notes') return value === 'has' ? '有备注' : '无备注';
+    return String(value);
+  }
+
+  function filterOptions(col) {
+    if (col === 'unit') return state.units.map(function (u) { return [String(u.id), u.name]; });
+    if (col === 'year') return state.years.map(function (y) { return [String(y), String(y)]; }).concat([['none', '未填']]);
+    if (col === 'month') return state.months.map(function (m) { return [m.key, m.label]; }).concat([['none', '未填']]);
+    if (col === 'variant') return state.variants.map(function (v) { return [v.key, v.label]; });
+    if (col === 'status') return state.statuses.map(function (s) { return [s.key, s.label]; });
+    if (col === 'score') return [['has', '已填分数'], ['empty', '未填分数']];
+    if (col === 'completed') return [['has', '已填日期'], ['empty', '未填日期']];
+    if (col === 'notes') return [['has', '有备注'], ['empty', '无备注']];
+    return [];
+  }
+
+  function filterColumnLabel(col) {
+    return { unit: '单元', year: '年份', month: '月份', variant: '卷别', status: 'Status', score: '分数', completed: '完成日期', notes: '备注' }[col] || col;
+  }
+
+  function hasActiveFilters() {
+    for (var i = 0; i < FILTER_COLUMNS.length; i++) {
+      var col = FILTER_COLUMNS[i];
+      if ((state.filters[col] || []).length) return true;
+    }
+    return !!(state.completedFrom || state.completedTo);
+  }
+
+  function matchesAllFilters(paper) {
+    for (var i = 0; i < FILTER_COLUMNS.length; i++) {
+      var col = FILTER_COLUMNS[i];
+      var selected = state.filters[col] || [];
+      if (selected.length && selected.indexOf(filterValue(paper, col)) === -1) return false;
+    }
+    if (state.completedFrom || state.completedTo) {
+      var day = paper.completed_on || '';
+      if (!day) return false;
+      if (state.completedFrom && day < state.completedFrom) return false;
+      if (state.completedTo && day > state.completedTo) return false;
+    }
+    return true;
+  }
+
   function visiblePapers() {
     var list = viewPapers();
-    if (state.statusFilter !== 'all') {
-      list = list.filter(function (p) { return p.status === state.statusFilter; });
-    }
     var query = state.search.trim().toLowerCase();
     if (query) {
       list = list.filter(function (p) {
@@ -192,6 +283,7 @@
         return haystack.indexOf(query) !== -1;
       });
     }
+    list = list.filter(matchesAllFilters);
     return list.slice().sort(comparePapers);
   }
 
@@ -224,13 +316,6 @@
     }).join('');
   }
 
-  function filterStatusOptions() {
-    return '<option value="all"' + (state.statusFilter === 'all' ? ' selected' : '') + '>全部 Status</option>' +
-      state.statuses.map(function (s) {
-        return '<option value="' + esc(s.key) + '"' + (s.key === state.statusFilter ? ' selected' : '') + '>' + esc(s.label) + '</option>';
-      }).join('');
-  }
-
   function sortOptions() {
     var options = [
       ['term_desc', '考季 · 新 → 旧'],
@@ -241,6 +326,58 @@
     return options.map(function (o) {
       return '<option value="' + o[0] + '"' + (state.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
     }).join('');
+  }
+
+  function optionCount(col, value) {
+    return viewPapers().filter(function (p) { return filterValue(p, col) === value; }).length;
+  }
+
+  function columnFilterRowHTML(col, span) {
+    var options = filterOptions(col);
+    var selected = state.filters[col] || [];
+    var html = '<tr class="column-filter-row"><td colspan="' + span + '">' +
+      '<div class="filter-panel" data-filter-panel="' + esc(col) + '">' +
+      '<div class="filter-panel-head"><div class="filter-panel-copy">' +
+      '<strong class="filter-panel-title">筛选 · ' + esc(filterColumnLabel(col)) + '</strong>' +
+      '<span class="filter-panel-hint">可多选同一列，不同列同时生效</span></div>' +
+      '<button type="button" class="filter-clear-btn" data-action="clear-column-filter" data-col="' + esc(col) + '">清除本列</button></div>' +
+      '<div class="filter-options">';
+    options.forEach(function (option) {
+      var key = option[0];
+      var checked = selected.indexOf(key) !== -1;
+      html += '<label class="filter-option' + (checked ? ' is-checked' : '') + '">' +
+        '<input type="checkbox" data-filter-option="' + esc(col) + '" value="' + esc(key) + '"' + (checked ? ' checked' : '') + '>' +
+        '<span>' + esc(option[1]) + '</span><span class="filter-count">' + optionCount(col, key) + '</span></label>';
+    });
+    html += '</div>';
+    if (col === 'completed') {
+      html += '<div class="filter-date-row"><span>完成日期范围</span>' +
+        '<label>从 <input type="date" data-filter-date="completedFrom" value="' + esc(state.completedFrom) + '"></label>' +
+        '<label>到 <input type="date" data-filter-date="completedTo" value="' + esc(state.completedTo) + '"></label>' +
+        '</div>';
+    }
+    html += '</div></td></tr>';
+    return html;
+  }
+
+  function filterChipsHTML() {
+    var chips = '';
+    FILTER_COLUMNS.forEach(function (col) {
+      var selected = state.filters[col] || [];
+      if (!selected.length) return;
+      var labels = selected.map(function (value) { return filterOptionLabel(col, value); });
+      var text = filterColumnLabel(col) + '：' + (labels.length > 2 ? labels.slice(0, 2).join('、') + ' +' + (labels.length - 2) : labels.join('、'));
+      chips += '<button type="button" class="filter-chip" data-action="clear-column-filter" data-col="' + esc(col) + '" title="点击清除这一列的筛选">' +
+        esc(text) + ' <span class="filter-chip-x" aria-hidden="true">×</span></button>';
+    });
+    if (state.completedFrom || state.completedTo) {
+      chips += '<button type="button" class="filter-chip" data-action="clear-date-range" title="点击清除日期范围">' +
+        '完成日期：' + esc((state.completedFrom || '最早') + ' → ' + (state.completedTo || '最晚')) +
+        ' <span class="filter-chip-x" aria-hidden="true">×</span></button>';
+    }
+    if (!chips) return '';
+    return '<span class="filter-chips-label">当前筛选</span>' + chips +
+      '<button type="button" class="filter-clear-all" data-action="clear-filters">清除全部</button>';
   }
 
   function monthOptions(selected) {
@@ -300,29 +437,118 @@
     return '<div class="toolbar">' +
       '<div class="search-box">' + icon('search') +
       '<input id="search-input" class="search-input" type="search" placeholder="' + esc(placeholder) + '" value="' + esc(state.search) + '" autocomplete="off" spellcheck="false" aria-label="搜索试卷"></div>' +
-      '<select id="status-filter" class="tool-select" aria-label="按 Status 筛选">' + filterStatusOptions() + '</select>' +
       '<select id="sort-select" class="tool-select" aria-label="排序">' + sortOptions() + '</select>' +
       '<span id="result-count" class="result-count"></span>' +
+      '<button type="button" class="btn secondary" data-action="export-csv" title="把当前筛选结果导出为 CSV">' + icon('download') + '导出 CSV</button>' +
       '<div class="spacer"></div>' +
+      (!isAll && unit ? '<button type="button" class="btn secondary goal-toolbar-btn" data-action="edit-goal" data-unit-id="' + unit.id + '">' + icon('target') + (unit.goal ? '修改目标' : '设定目标') + '</button>' : '') +
       '<button type="button" class="btn primary" data-action="new-paper">' + icon('plus') + '新建试卷</button>' +
       '</div>';
   }
 
+  function goalMatchesPaper(goal, paper) {
+    if (!goal) return true;
+    if (paper.year === null || paper.year === undefined) return false;
+    if (paper.year < goal.start_year || paper.year > goal.end_year) return false;
+    if (goal.months && goal.months.length && goal.months.indexOf(paper.month || '') === -1) return false;
+    if (goal.variants && goal.variants.length && goal.variants.indexOf(paper.variant || 'global') === -1) return false;
+    return true;
+  }
+
+  function goalProgressFor(unit) {
+    var goal = unit && unit.goal;
+    if (!goal) return null;
+    var matched = state.papers.filter(function (p) { return p.unit_id === unit.id && goalMatchesPaper(goal, p); });
+    var finished = matched.filter(function (p) { return p.status === 'finished'; }).length;
+    var target = goal.target_count === null || goal.target_count === undefined ? matched.length : Number(goal.target_count);
+    var percent = target ? Math.min(100, Math.round(finished / target * 100)) : 0;
+    return { finished: finished, matched: matched.length, target: target, percent: percent };
+  }
+
+  function goalSummary(goal) {
+    if (!goal) return '';
+    var years = goal.start_year + '–' + goal.end_year;
+    if ((!goal.months || !goal.months.length) && (!goal.variants || !goal.variants.length) &&
+        (goal.target_count === null || goal.target_count === undefined)) {
+      return years + ' 所有卷子';
+    }
+    var parts = [years];
+    if (goal.months && goal.months.length) {
+      parts.push(goal.months.map(function (key) {
+        var m = state.months.find(function (x) { return x.key === key; });
+        return m ? m.key + ' 月' : key;
+      }).join(' / '));
+    }
+    if (goal.variants && goal.variants.length) {
+      parts.push(goal.variants.map(function (key) {
+        return key === 'regional_a' ? 'A卷' : '全球卷';
+      }).join(' / '));
+    }
+    if (goal.target_count !== null && goal.target_count !== undefined) parts.push('目标 ' + goal.target_count + ' 份');
+    return parts.join(' · ');
+  }
+
+  function unitGoalCardHTML(unit) {
+    if (!unit) return '';
+    var goal = unit.goal;
+    if (!goal) {
+      return '<div class="goal-card is-unset">' +
+        '<div class="goal-card-main"><span class="goal-card-icon">' + icon('target') + '</span>' +
+        '<div><div class="eyebrow">UNIT GOAL</div>' +
+        '<div class="goal-title">给 ' + esc(unit.name) + ' 设一个目标</div>' +
+        '<p class="goal-desc">例如「2023–2026 所有卷子」。点上方「设定目标」开始。</p></div></div>' +
+        '</div>';
+    }
+    var progress = goalProgressFor(unit);
+    return '<div class="goal-card' + (progress.percent >= 100 ? ' is-done' : '') + '">' +
+      '<div class="goal-card-head"><div class="goal-card-main"><span class="goal-card-icon">' + icon('target') + '</span>' +
+      '<div><div class="eyebrow">UNIT GOAL</div><div class="goal-title">' + esc(goalSummary(goal)) + '</div></div></div></div>' +
+      '<div class="goal-progress-line"><div class="goal-progress" role="img" aria-label="目标进度 ' + progress.finished + ' / ' + progress.target + '"><span style="width:' + progress.percent + '%"></span></div>' +
+      '<strong class="goal-percent">' + progress.percent + '%</strong></div>' +
+      '<div class="goal-meta">已完成 <strong>' + progress.finished + '</strong> / ' + progress.target + ' 份' +
+      ' · 范围内已录入 ' + progress.matched + ' 份' + (goal.target_count === null || goal.target_count === undefined ? '（自动目标）' : '') +
+      ' · 仅 Status 为「已完成 · Done」计入进度</div></div>';
+  }
+
   function extraHTML() {
-    if (state.view !== 'edx') return '';
+    if (state.view !== 'edx') return unitGoalCardHTML(activeUnit());
+    var goalUnits = state.units.filter(function (u) { return !!u.goal; });
+    var goalFinished = 0, goalTarget = 0;
+    goalUnits.forEach(function (u) {
+      var p = goalProgressFor(u);
+      goalFinished += p.finished;
+      goalTarget += p.target;
+    });
     var cards = state.units.map(function (u) {
       var papers = state.papers.filter(function (p) { return p.unit_id === u.id; });
       var total = papers.length;
       var finished = papers.filter(function (p) { return p.status === 'finished'; }).length;
-      var pct = total ? Math.round(finished / total * 100) : 0;
-      var meta = total ? ('已完成 ' + finished + ' / ' + total + ' · ' + pct + '%') : '还没有记录';
+      var goal = goalProgressFor(u);
+      var shownFinished = goal ? goal.finished : finished;
+      var shownTotal = goal ? goal.target : total;
+      var pct = shownTotal ? Math.min(100, Math.round(shownFinished / shownTotal * 100)) : 0;
+      var meta = goal
+        ? '目标 ' + shownFinished + ' / ' + shownTotal + ' · ' + pct + '%'
+        : (total ? '已完成 ' + finished + ' / ' + total + ' · ' + pct + '%' : '还没有记录');
+      var goalLine = u.goal ? '<div class="unit-card-goal">' + icon('target') + '<span>' + esc(goalSummary(u.goal)) + '</span></div>' : '';
       return '<button type="button" class="unit-card" data-action="goto-unit" data-unit-id="' + u.id + '" aria-label="打开 ' + esc(u.name) + ' 小表">' +
         '<div class="unit-card-top">' + unitBadge(u) + '<span class="unit-card-count">' + total + ' 份</span></div>' +
-        '<div class="unit-progress" role="img" aria-label="已完成 ' + finished + ' / ' + total + '"><span style="width:' + pct + '%"></span></div>' +
+        goalLine +
+        '<div class="unit-progress ' + (u.goal ? 'goal-progress-mini' : '') + '" role="img" aria-label="' + (u.goal ? '目标进度 ' : '已完成 ') + shownFinished + ' / ' + shownTotal + '"><span style="width:' + pct + '%"></span></div>' +
         '<div class="unit-card-meta">' + meta + '</div>' +
         '</button>';
     }).join('');
-    return '<div class="overview" aria-label="单元概览">' + cards + '</div>';
+    var goalSummaryBar;
+    if (goalUnits.length) {
+      var pct = goalTarget ? Math.min(100, Math.round(goalFinished / goalTarget * 100)) : 0;
+      goalSummaryBar = '<div class="goal-overview"><span class="goal-overview-label">' + icon('target') + ' 目标总进度</span>' +
+        '<span><strong>' + goalFinished + '</strong> / ' + goalTarget + ' 份</span>' +
+        '<span class="goal-overview-percent">' + pct + '%</span><span class="goal-overview-count">' + goalUnits.length + ' / ' + state.units.length + ' 个单元已设目标</span></div>';
+    } else {
+      goalSummaryBar = '<div class="goal-overview is-empty"><span class="goal-overview-label">' + icon('target') + ' 目标</span>' +
+        '<span>还没有单元目标。点进任意单元，再点「设定目标」——比如 2023–2026 所有卷子。</span></div>';
+    }
+    return goalSummaryBar + '<div class="overview" aria-label="单元概览">' + cards + '</div>';
   }
 
   function tableHTML() {
@@ -355,16 +581,30 @@
       ? '<colgroup><col style="width:74px"><col style="width:80px"><col style="width:102px"><col style="width:168px"><col style="width:100px"><col style="width:134px"><col style="width:206px"><col><col style="width:68px"></colgroup>'
       : '<colgroup><col style="width:88px"><col style="width:108px"><col style="width:182px"><col style="width:112px"><col style="width:138px"><col style="width:206px"><col><col style="width:68px"></colgroup>';
 
-    var head = '<thead><tr>' +
-      (isAll ? '<th>单元 <span class="th-en">Unit</span></th>' : '') +
-      '<th>年份 <span class="th-en">Year</span></th>' +
-      '<th>月份 <span class="th-en">Month</span></th>' +
-      '<th>卷别 <span class="th-en">Paper</span></th>' +
-      '<th>分数 <span class="th-en">Score</span></th>' +
-      '<th>完成日期 <span class="th-en">Completed</span></th>' +
-      '<th>Status</th>' +
-      '<th>备注 <span class="th-en">Notes</span></th>' +
-      '<th></th></tr></thead>';
+    var span = isAll ? 9 : 8;
+    var headerCols = [];
+    if (isAll) headerCols.push(['unit', '单元', 'Unit']);
+    headerCols = headerCols.concat([
+      ['year', '年份', 'Year'],
+      ['month', '月份', 'Month'],
+      ['variant', '卷别', 'Paper'],
+      ['score', '分数', 'Score'],
+      ['completed', '完成日期', 'Completed'],
+      ['status', 'Status', ''],
+      ['notes', '备注', 'Notes']
+    ]);
+    var head = '<thead><tr>' + headerCols.map(function (col) {
+      var key = col[0];
+      var active = (state.filters[key] || []).length;
+      if (key === 'completed') active += (state.completedFrom ? 1 : 0) + (state.completedTo ? 1 : 0);
+      var open = state.filterMenu === key;
+      return '<th scope="col" class="filter-th' + (active ? ' has-filter' : '') + (open ? ' is-open' : '') + '">' +
+        '<button type="button" class="th-button" data-action="column-filter" data-col="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="点击筛选' + esc(col[1]) + '">' +
+        esc(col[1]) + (col[2] ? ' <span class="th-en">' + esc(col[2]) + '</span>' : '') +
+        '<span class="th-filter-indicator" aria-hidden="true">' + (active ? active : '▾') + '</span></button></th>';
+    }).join('') + '<th></th></tr>' +
+      (state.filterMenu && (isAll || state.filterMenu !== 'unit') ? columnFilterRowHTML(state.filterMenu, span) : '') +
+      '</thead>';
 
     var rows = list.map(function (p) {
       var notesFlat = (p.notes || '').replace(/\s+/g, ' ').trim();
@@ -392,7 +632,6 @@
         '</tr>';
     }).join('');
 
-    var span = isAll ? 9 : 8;
     var table = '<table class="db-table' + (isAll ? '' : ' unit-view') + '">' + cols + head + '<tbody>' + rows +
       '<tr class="add-row"><td colspan="' + span + '"><button type="button" class="add-row-btn" data-action="new-paper">' + icon('plus') + '新建</button></td></tr>' +
       '</tbody></table>';
@@ -402,11 +641,13 @@
   function resultCountText() {
     var totalInView = viewPapers().length;
     var shown = visiblePapers().length;
-    var filtering = state.search.trim() !== '' || state.statusFilter !== 'all';
+    var filtering = state.search.trim() !== '' || hasActiveFilters();
     return filtering ? (shown + ' / ' + totalInView + ' 份') : ('共 ' + shown + ' 份');
   }
 
   function updateViewAreas() {
+    var chips = document.getElementById('filter-chips');
+    if (chips) chips.innerHTML = filterChipsHTML();
     var extra = document.getElementById('view-extra');
     if (extra) extra.innerHTML = extraHTML();
     var shell = document.getElementById('table-shell');
@@ -448,6 +689,7 @@
       '<div><h1 class="page-title">' + esc(name) + '</h1>' +
       '<p class="page-sub">' + (isAll ? 'Past Paper Tracker · 所有单元' : 'EDX · Past Paper Tracker') + '</p></div></div>' +
       toolbarHTML(isAll, unit) +
+      '<div id="filter-chips" class="filter-chips"></div>' +
       '<div id="view-extra"></div>' +
       '<div class="table-shell" id="table-shell"></div>' +
       '</main></div></div>';
@@ -508,14 +750,40 @@
         closeSidebar();
         return;
       }
+      if (action === 'column-filter') {
+        var filterCol = actionEl.getAttribute('data-col');
+        state.filterMenu = state.filterMenu === filterCol ? null : filterCol;
+        updateViewAreas();
+        return;
+      }
+      if (action === 'clear-column-filter') {
+        var clearCol = actionEl.getAttribute('data-col');
+        state.filters[clearCol] = [];
+        if (clearCol === 'completed') { state.completedFrom = ''; state.completedTo = ''; }
+        updateViewAreas();
+        return;
+      }
+      if (action === 'clear-date-range') {
+        state.completedFrom = '';
+        state.completedTo = '';
+        updateViewAreas();
+        return;
+      }
       if (action === 'clear-filters') {
         state.search = '';
-        state.statusFilter = 'all';
+        resetColumnFilters();
         var searchEl = document.getElementById('search-input');
         if (searchEl) searchEl.value = '';
-        var filterEl = document.getElementById('status-filter');
-        if (filterEl) filterEl.value = 'all';
         updateViewAreas();
+        return;
+      }
+      if (action === 'export-csv') {
+        exportCsv();
+        return;
+      }
+      if (action === 'edit-goal') {
+        event.preventDefault();
+        openGoalModal(Number(actionEl.getAttribute('data-unit-id')));
         return;
       }
       if (action === 'change-password') {
@@ -540,21 +808,31 @@
 
   function onAppChange(event) {
     var el = event.target;
-    if (!el || !el.id) {
-      if (el && el.matches && el.matches('[data-field]')) handleFieldChange(el);
-      return;
-    }
-    if (el.id === 'status-filter') {
-      state.statusFilter = el.value;
+    if (!el) return;
+    if (el.matches && el.matches('[data-filter-option]')) {
+      var col = el.getAttribute('data-filter-option');
+      var values = state.filters[col] || [];
+      var index = values.indexOf(el.value);
+      if (el.checked && index === -1) values.push(el.value);
+      if (!el.checked && index !== -1) values.splice(index, 1);
+      state.filters[col] = values;
+      state.filterMenu = col;
       updateViewAreas();
       return;
     }
+    if (el.matches && el.matches('[data-filter-date]')) {
+      state[el.getAttribute('data-filter-date')] = el.value;
+      state.filterMenu = 'completed';
+      updateViewAreas();
+      return;
+    }
+    if (el.matches && el.matches('[data-field]')) { handleFieldChange(el); return; }
+    if (!el.id) return;
     if (el.id === 'sort-select') {
       state.sort = el.value;
       updateViewAreas();
       return;
     }
-    if (el.matches && el.matches('[data-field]')) handleFieldChange(el);
   }
 
   function onAppInput(event) {
@@ -646,7 +924,7 @@
       var data = await api('api/papers', { method: 'POST', body: { unit_id: unitId } });
       state.papers.push(data.paper);
       state.search = '';
-      state.statusFilter = 'all';
+      resetColumnFilters();
       renderApp();
       setSaveState('saved');
       var input = document.querySelector('select[data-paper-id="' + data.paper.id + '"][data-field="year"]');
@@ -673,6 +951,150 @@
     } catch (err) {
       toast(err.message || '删除失败', 'error');
     }
+  }
+
+  function csvCell(value) {
+    return '"' + String(value === null || value === undefined ? '' : value).replace(/"/g, '""') + '"';
+  }
+
+  function exportCsv() {
+    var rows = visiblePapers();
+    if (!rows.length) {
+      toast('当前没有可导出的试卷', 'error');
+      return;
+    }
+    var header = ['单元', '年份', '月份', '卷别', '分数', '完成日期', 'Status', '备注'];
+    var lines = [header.map(csvCell).join(',')];
+    rows.forEach(function (p) {
+      var month = state.months.find(function (m) { return m.key === p.month; });
+      var variant = state.variants.find(function (v) { return v.key === (p.variant || 'global'); });
+      var status = state.statuses.find(function (s) { return s.key === p.status; });
+      lines.push([
+        p.unit_name || '', p.year === null || p.year === undefined ? '' : p.year,
+        p.month || '', variant ? variant.label : (p.variant || ''),
+        p.score || '', p.completed_on || '', status ? status.label : (p.status || ''), p.notes || ''
+      ].map(csvCell).join(','));
+    });
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    var unitName = state.view === 'edx' ? 'all-units' : (activeUnit() ? activeUnit().name : 'unit');
+    link.href = url;
+    link.download = 'past-papers-' + String(unitName).replace(/[^\w\u4e00-\u9fff-]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('已导出 ' + rows.length + ' 条当前筛选结果');
+  }
+
+  function openGoalModal(unitId) {
+    var unit = state.units.find(function (u) { return u.id === unitId; });
+    if (!unit) return;
+    var goal = unit.goal;
+    var firstYear = state.years.length ? state.years[0] : 2023;
+    var lastYear = state.years.length ? state.years[state.years.length - 1] : 2026;
+    var start = goal ? goal.start_year : Math.min(Math.max(2023, firstYear), lastYear);
+    var end = goal ? goal.end_year : Math.min(Math.max(2026, start), lastYear);
+    var selectedMonths = goal ? (goal.months || []) : [];
+    var selectedVariants = goal ? (goal.variants || []) : [];
+    var targetValue = goal && goal.target_count !== null && goal.target_count !== undefined ? String(goal.target_count) : '';
+    var yearSelect = function (id, selected) {
+      return '<select id="' + id + '">' + state.years.map(function (y) {
+        return '<option value="' + y + '"' + (Number(y) === Number(selected) ? ' selected' : '') + '>' + y + '</option>';
+      }).join('') + '</select>';
+    };
+    var monthChecks = state.months.map(function (m) {
+      return '<label class="check-pill"><input type="checkbox" name="goal-month" value="' + esc(m.key) + '"' +
+        (selectedMonths.indexOf(m.key) !== -1 ? ' checked' : '') + '><span>' + esc(m.label) + '</span></label>';
+    }).join('');
+    var variantChecks = state.variants.map(function (v) {
+      return '<label class="check-pill"><input type="checkbox" name="goal-variant" value="' + esc(v.key) + '"' +
+        (selectedVariants.indexOf(v.key) !== -1 ? ' checked' : '') + '><span>' + esc(v.label) + '</span></label>';
+    }).join('');
+    var root = document.getElementById('modal-root');
+    root.innerHTML = '<div class="overlay center"><div class="dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goal-dialog-title">' +
+      '<div class="eyebrow">UNIT GOAL · ' + esc(unit.name) + '</div>' +
+      '<h2 id="goal-dialog-title">设定目标</h2>' +
+      '<p class="hint">选一个年份范围；范围里 Status 为「已完成 · Done」的试卷才算完成。例如只做 2023–2026 的全球卷。</p>' +
+      '<form id="goal-form" autocomplete="off">' +
+      '<div class="field-row"><div class="field"><label for="goal-start-year">起始年份 <span>From</span></label>' + yearSelect('goal-start-year', start) + '</div>' +
+      '<div class="field"><label for="goal-end-year">结束年份 <span>To</span></label>' + yearSelect('goal-end-year', end) + '</div></div>' +
+      '<div class="field"><label>月份 <span>不选 = 全部月份</span></label><div class="check-grid">' + monthChecks + '</div></div>' +
+      '<div class="field"><label>卷别 <span>不选 = 全部卷别</span></label><div class="check-grid">' + variantChecks + '</div></div>' +
+      '<div class="field"><label for="goal-target">目标份数 <span>留空 = 自动按范围内的试卷数</span></label>' +
+      '<input id="goal-target" type="number" min="1" max="999" inputmode="numeric" placeholder="例如 12；留空就自动" value="' + esc(targetValue) + '"></div>' +
+      '<p class="hint">自动目标：范围内已录入的试卷都算目标，之后新增的也会计入。填了目标份数则按你填的固定目标算。' +
+      '<button type="button" class="link-btn" id="goal-preset">套用「2023–2026 全部卷子」</button></p>' +
+      '<p class="form-error" id="goal-error"></p>' +
+      '<div class="modal-actions">' +
+      (unit.goal ? '<button type="button" class="btn danger-ghost" id="goal-clear">清除目标</button>' : '') +
+      '<span style="flex:1"></span>' +
+      '<button type="button" class="btn secondary" data-action="close-modal">取消</button>' +
+      '<button type="submit" class="btn primary" id="goal-save">保存目标</button>' +
+      '</div></form></div></div>';
+    bindOverlay();
+
+    var preset = document.getElementById('goal-preset');
+    if (preset) {
+      preset.addEventListener('click', function () {
+        document.getElementById('goal-start-year').value = '2023';
+        document.getElementById('goal-end-year').value = '2026';
+        root.querySelectorAll('input[name="goal-month"], input[name="goal-variant"]').forEach(function (checkbox) { checkbox.checked = false; });
+        document.getElementById('goal-target').value = '';
+        document.getElementById('goal-error').textContent = '';
+      });
+    }
+    var form = document.getElementById('goal-form');
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var errEl = document.getElementById('goal-error');
+      var saveBtn = document.getElementById('goal-save');
+      var targetRaw = document.getElementById('goal-target').value.trim();
+      if (targetRaw && (!/^\d+$/.test(targetRaw) || Number(targetRaw) < 1 || Number(targetRaw) > 999)) {
+        errEl.textContent = '目标份数请填 1–999 的整数，留空则自动计算';
+        return;
+      }
+      var payload = {
+        start_year: Number(document.getElementById('goal-start-year').value),
+        end_year: Number(document.getElementById('goal-end-year').value),
+        months: Array.from(root.querySelectorAll('input[name="goal-month"]:checked')).map(function (x) { return x.value; }),
+        variants: Array.from(root.querySelectorAll('input[name="goal-variant"]:checked')).map(function (x) { return x.value; }),
+        target_count: targetRaw ? Number(targetRaw) : null
+      };
+      if (payload.start_year > payload.end_year) {
+        errEl.textContent = '起始年份不能晚于结束年份';
+        return;
+      }
+      try {
+        errEl.textContent = '';
+        saveBtn.disabled = true;
+        var data = await api('api/units/' + unit.id + '/goal', { method: 'PUT', body: payload });
+        unit.goal = data.goal;
+        closeModal();
+        renderApp();
+        toast('目标已保存');
+      } catch (err) {
+        errEl.textContent = err.message || '保存失败';
+        saveBtn.disabled = false;
+      }
+    });
+    var clearBtn = document.getElementById('goal-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', async function () {
+        if (!window.confirm('确定清除 ' + unit.name + ' 的目标吗？')) return;
+        try {
+          await api('api/units/' + unit.id + '/goal', { method: 'DELETE' });
+          unit.goal = null;
+          closeModal();
+          renderApp();
+          toast('已清除目标');
+        } catch (err) {
+          document.getElementById('goal-error').textContent = err.message || '清除失败';
+        }
+      });
+    }
+    window.setTimeout(function () { var t = document.getElementById('goal-start-year'); if (t) t.focus(); }, 40);
   }
 
   function bindOverlay() {
@@ -811,7 +1233,7 @@
         state.units.push(data.unit);
         closeModal();
         state.search = '';
-        state.statusFilter = 'all';
+        resetColumnFilters();
         closeSidebar();
         window.location.hash = '#/u/' + data.unit.id;
         toast('已创建 ' + data.unit.name);
@@ -950,7 +1372,7 @@
     if (!state.authed) return;
     state.view = routeFromHash();
     state.search = '';
-    state.statusFilter = 'all';
+    resetColumnFilters();
     state.sidebarOpen = false;
     renderApp();
   });
@@ -959,6 +1381,7 @@
     if (event.key === 'Escape') {
       var modalRoot = document.getElementById('modal-root');
       if (modalRoot && modalRoot.children.length) closeModal();
+      else if (state.authed && state.filterMenu) { state.filterMenu = null; updateViewAreas(); }
     }
   });
 

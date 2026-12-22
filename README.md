@@ -101,6 +101,8 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 
 - `apps/private/` 是这个 monorepo 里保留的早期副本；
 - 单用户私密实例地址为 <https://shuibuxing.com.cn/private/>（域名 ICP 审核期间可暂时用 `<http://47.117.60.253/private/>`）；不开放注册、不把数据放进仓库；
+- 现在可以直接点击表格列头筛选：单元 / 年份 / 月份 / 卷别 / 分数 / 完成日期 / Status / 备注；同一列多选取并集、不同列取交集，完成日期支持范围；有筛选 chips 和“清除全部”；还支持把当前筛选结果导出 CSV；
+- 每个单元可以设一个目标（年份范围 + 可选月份/卷别 + 可选固定份数；例如「2023–2026 所有卷子」）：留空份数时按范围内已录入试卷数自动计算；只有 `已完成 · Done` 计入完成数，状态改动后进度立即更新；总览显示所有目标的总进度，目标达成后显示完成样式。API：`PUT /api/units/<id>/goal`、`DELETE /api/units/<id>/goal`；
 - 该应用自己的本地启动 / 测试 / 部署说明在独立仓库 README 中。域名 HTTPS 生效后，其 Cookie 会默认 Secure；当前域名未过审时服务临时通过环境变量关闭 Secure。
 
 ## 目录
@@ -123,6 +125,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 │  ├─ ui_check_frc_game.py # 临时 DB + 假时钟的 Playwright E2E
 │  ├─ ui_check_frc_demo.py # 旧回放（已部署地址）
 │  ├─ test_private_app.py / test_migration.py
+│  ├─ test_tracker_goals.py / ui_check_tracker_filters.py
 ├─ docs/screenshots/
 ├─ README.md
 └─ .gitignore
@@ -136,6 +139,8 @@ python3 tests/test_frc_sync.py
 python3 tests/ui_check_frc_game.py   # 需 Playwright + Edge，自动起临时服务，不动线上数据
 python3 tests/test_private_app.py
 python3 tests/test_migration.py
+python3 tests/test_tracker_goals.py
+python3 tests/ui_check_tracker_filters.py  # tracker 列筛选 / 目标进度 E2E（临时库）
 ```
 
 UI 测试默认用本机 Edge 的可执行文件；其他平台请改脚本顶部的 `EDGE` 路径。`tests/shots/` 不入库。
