@@ -11,9 +11,8 @@
 - **FRCBET Live**：<https://shuibuxing.com.cn/frc/>
 - 入口页：<https://shuibuxing.com.cn/>
 - 旧版 2026 上海回放：<https://shuibuxing.com.cn/frc/replay/>
-- 临时回退入口（域名 ICP 审核期间）：<http://47.117.60.253/frc/>
 
-> 2026-12-22 实测：域名、DNS、Caddy 自动 HTTPS 证书都已配置好，但阿里云对大陆 ECS 的未备案域名返回 403 / 重置 HTTPS 连接，需要先完成 **ICP 备案**（需要成年主体）。审核通过后域名会自动生效；目前请先用 IP 入口。旧 IP 入口在域名生效后也可以保留为重定向。
+> 2026-12-22 晚些时候确认域名 HTTPS 已可正常使用（Let's Encrypt 证书有效，`www` 也跳转到主域名）。旧的 `http://47.117.60.253/...` 链接现在只做 301 跳转到对应的 `https://shuibuxing.com.cn/...`，公开访问请统一用 HTTPS 域名。
 
 ## FRCBET Live — 玩法
 
@@ -80,7 +79,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 - systemd：`frc-game.service`、`frc-game-sync.timer`、`frc-game-settle.timer`；
 - TBA key：`/etc/frc-game.env`（root:root 600，`TBA_API_KEY=…`），由 sync / settle 的 systemd 单元通过 `EnvironmentFile` 读取；
 - 数据目录 `/srv/apps/frc-game/data/`（`frcbet.db`、`secret_key`，属 `frcapp`，700）；
-- 域名暂未备案成功时，服务单元里显式设置了 `FRC_GAME_COOKIE_SECURE=0`，并保留 `http://47.117.60.253` 的 HTTP 入口；备案通过、HTTPS 域名生效后，把这个环境变量改成 `1`（或删掉，代码默认就是 True）并重启 `frc-game.service`；
+- HTTPS 域名已生效：`frc-game.service` 的 `FRC_GAME_COOKIE_SECURE=1`（代码默认也是 True），Tracker 原先临时关闭 Secure Cookie 的 drop-in 已移除；旧的 HTTP IP 入口只保留 301 跳转到 HTTPS 域名；
 - 备份：服务器的夜间脚本 `frc-backup.sh` 会为 `frcbet.db` 做一致性 SQLite 快照，并排除运行中的 DB / WAL / `secret_key`（快照保留 14 天）。
 
 ## 旧版：2026 上海区域赛数据回放
@@ -106,10 +105,10 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 已独立开源：[Chyyshuai/pastpaper-tracker](https://github.com/Chyyshuai/pastpaper-tracker)（MIT）。
 
 - `apps/private/` 是这个 monorepo 里保留的早期副本；
-- 单用户私密实例地址为 <https://shuibuxing.com.cn/private/>（域名 ICP 审核期间可暂时用 `<http://47.117.60.253/private/>`）；不开放注册、不把数据放进仓库；
+- 单用户私密实例地址为 <https://shuibuxing.com.cn/private/>；不开放注册、不把数据放进仓库；
 - 现在可以直接点击表格列头筛选：单元 / 年份 / 月份 / 卷别 / 分数 / 完成日期 / Status / 备注；同一列多选取并集、不同列取交集，完成日期支持范围；有筛选 chips 和“清除全部”；还支持把当前筛选结果导出 CSV；
 - 每个单元可以设一个目标（年份范围 + 可选月份/卷别 + 可选固定份数；例如「2023–2026 所有卷子」）：留空份数时按范围内已录入试卷数自动计算；只有 `已完成 · Done` 计入完成数，状态改动后进度立即更新；总览显示所有目标的总进度，目标达成后显示完成样式。API：`PUT /api/units/<id>/goal`、`DELETE /api/units/<id>/goal`；
-- 该应用自己的本地启动 / 测试 / 部署说明在独立仓库 README 中。域名 HTTPS 生效后，其 Cookie 会默认 Secure；当前域名未过审时服务临时通过环境变量关闭 Secure。
+- 该应用自己的本地启动 / 测试 / 部署说明在独立仓库 README 中。HTTPS 域名已生效，线上 Cookie 使用 Secure。
 
 ## 目录
 
@@ -158,4 +157,4 @@ UI 测试默认用本机 Edge 的可执行文件；其他平台请改脚本顶�
 - 仓库不包含 `.ssh/`、`.tools/`、`.secrets/`、部署脚本、`SERVER.md`、线上数据库、备份或真实用户数据；
 - Live 的密码哈希、CSRF token、会话 cookie 全在服务器；初始没有预设账号，所有账号由访问者自己注册；
 - 公共页面只显示用户名、积分、命中数、准确率；不显示密码或邮箱；
-- 域名备案前的 HTTP IP 回退会明文传输登录密码，请不要复用重要密码；备案后请使用 HTTPS 域名。
+- 公开访问请使用 HTTPS 域名；旧的 HTTP IP 入口已改为 301 跳转。本地 HTTP 开发测试才把 Cookie 设为非 Secure，不要复用线上密码。

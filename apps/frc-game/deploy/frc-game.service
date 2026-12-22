@@ -10,9 +10,8 @@ WorkingDirectory=/srv/apps/frc-game
 Environment=FRC_GAME_DATA_DIR=/srv/apps/frc-game/data
 Environment=FRC_GAME_COOKIE_PATH=/frc
 Environment=PYTHONDONTWRITEBYTECODE=1
-# Temporary: the site is being accessed by HTTP IP while the domain ICP
-# filing is pending. Change to 1 (or remove this line) after HTTPS is live.
-Environment=FRC_GAME_COOKIE_SECURE=0
+# Public production URL: https://shuibuxing.com.cn/frc/
+Environment=FRC_GAME_COOKIE_SECURE=1
 ExecStart=/usr/bin/gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8001 --timeout 30 --access-logfile - --error-logfile - app:app
 Restart=on-failure
 RestartSec=2

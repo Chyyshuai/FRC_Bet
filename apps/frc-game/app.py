@@ -193,9 +193,8 @@ app.config.update(
     SESSION_COOKIE_NAME="frcbet_session",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    # Production is served at https://<domain>/frc/ after TLS is available.
-    # Before TLS, the systemd unit sets FRC_GAME_COOKIE_SECURE=0 for the
-    # temporary HTTP-by-IP access path.  Local tests do the same.
+    # Production is served at https://shuibuxing.com.cn/frc/ and keeps Secure
+    # cookies on.  Local plain-HTTP tests set FRC_GAME_COOKIE_SECURE=0.
     SESSION_COOKIE_SECURE=_env_flag("FRC_GAME_COOKIE_SECURE", True),
     SESSION_COOKIE_PATH=os.environ.get("FRC_GAME_COOKIE_PATH", "/frc"),
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
