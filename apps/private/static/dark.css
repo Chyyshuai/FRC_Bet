@@ -179,3 +179,25 @@ html[data-theme="dark"] .goal-percent { color: #8ddba9; }
 html[data-theme="dark"] .unit-card-goal { color: #8eb8e0; }
 html[data-theme="dark"] .check-pill { background: #2a2a2a; border-color: var(--border-strong); color: #d0d0cb; }
 html[data-theme="dark"] .check-pill:has(input:checked) { background: #1c2b3d; border-color: var(--blue); color: #9fc6ff; }
+
+/* daily study planner */
+html[data-theme="dark"] .study-plan { background: #1b2838; border-color: #284463; }
+html[data-theme="dark"] .study-plan.is-empty { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .plan-exam-card { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .plan-exam-card.is-urgent { background: #2d2720; border-color: #5d4b32; }
+html[data-theme="dark"] .plan-exam-card.is-urgent .plan-exam-days { color: #e2b582; }
+html[data-theme="dark"] .plan-exam-progress { background: #263545; }
+html[data-theme="dark"] .plan-focus { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .plan-focus-head { background: var(--blue-soft); border-bottom-color: #284463; }
+html[data-theme="dark"] .plan-focus-exam { background: #3e2f19; color: #e2b582; }
+html[data-theme="dark"] .plan-task-done { background: #1d3028; border-color: #2f5b45; color: #8ddba9; }
+html[data-theme="dark"] .plan-task-done:hover { background: #233d32; border-color: #477b60; }
+html[data-theme="dark"] .plan-upcoming { border-top-color: var(--border); }
+html[data-theme="dark"] .plan-day-cell { background: #202020; border-color: var(--border); }
+html[data-theme="dark"] .plan-day-cell.is-rest { background: var(--hover); }
+html[data-theme="dark"] .plan-day-cell.is-focus { border-color: #427bb7; box-shadow: 0 0 0 2px rgba(76, 154, 255, .14); }
+html[data-theme="dark"] .plan-day-cell.is-exam { background: #2d2720; border-color: #5d4b32; }
+html[data-theme="dark"] .plan-day-tag { background: #1c2b3d; color: #9fc6ff; }
+html[data-theme="dark"] .plan-day-exam { color: #e2b582; }
+html[data-theme="dark"] .plan-warnings { background: #312a1b; border-color: #5d4b32; color: #e2b582; }
+html[data-theme="dark"] .plan-week-inputs input { background: #272727; border-color: var(--border-strong); color: var(--text); }

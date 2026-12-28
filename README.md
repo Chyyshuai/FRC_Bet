@@ -108,6 +108,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 - 单用户私密实例地址为 <https://shuibuxing.com.cn/private/>；不开放注册、不把数据放进仓库；
 - 现在可以直接点击表格列头筛选：单元 / 年份 / 月份 / 卷别 / 分数 / 完成日期 / Status / 备注；同一列多选取并集、不同列取交集，完成日期支持范围；有筛选 chips 和“清除全部”；还支持把当前筛选结果导出 CSV；
 - 每个单元可以设一个目标（年份范围 + 可选月份/卷别 + 可选固定份数；例如「2023–2026 所有卷子」）：留空份数时按范围内已录入试卷数自动计算；只有 `已完成 · Done` 计入完成数，状态改动后进度立即更新；总览显示所有目标的总进度，目标达成后显示完成样式。API：`PUT /api/units/<id>/goal`、`DELETE /api/units/<id>/goal`；
+- **每日学习计划**：在 EDX 顶部按每门考试日期和每周可用时间自动排每天该刷哪些卷子（默认统计 2023 年及以后，按学年/月份/卷别排序）；跨单元按考试顺序均匀分配，避开考试日和课表时间，并用颜色提示紧张天数。点计划里的「完成」或直接改表格 Status，计划会立刻重排；每天 20:00 后自动显示下一天的计划。设置 API：`PUT /api/study-plan`（保存在 `settings.study_plan` JSON）；
 - 该应用自己的本地启动 / 测试 / 部署说明在独立仓库 README 中。HTTPS 域名已生效，线上 Cookie 使用 Secure。
 
 ## 目录
@@ -132,6 +133,7 @@ FRC_GAME_DATA_DIR=./data python3 app.py settle
 │  ├─ ui_check_frc_demo.py # 旧回放（已部署地址）
 │  ├─ test_private_app.py / test_migration.py
 │  ├─ test_tracker_goals.py / ui_check_tracker_filters.py
+│  ├─ test_tracker_plan.py / ui_check_tracker_planner.py
 ├─ docs/screenshots/
 ├─ README.md
 └─ .gitignore
@@ -148,6 +150,8 @@ python3 tests/test_private_app.py
 python3 tests/test_migration.py
 python3 tests/test_tracker_goals.py
 python3 tests/ui_check_tracker_filters.py  # tracker 列筛选 / 目标进度 E2E（临时库）
+python3 tests/test_tracker_plan.py
+python3 tests/ui_check_tracker_planner.py  # 学习计划 E2E（临时库 + 假时钟）
 ```
 
 UI 测试默认用本机 Edge 的可执行文件；其他平台请改脚本顶部的 `EDGE` 路径。`tests/shots/` 不入库。

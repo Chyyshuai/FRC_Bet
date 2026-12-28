@@ -454,6 +454,75 @@ def fetch_goal(db: sqlite3.Connection, unit_id: int) -> dict | None:
     return goal
 
 
+def clean_study_plan_fields(db: sqlite3.Connection, data) -> dict:
+    """Validate the small study-plan configuration stored in settings."""
+    if not isinstance(data, dict):
+        raise ApiError("请求格式不正确")
+    exam_dates = data.get("exam_dates", {})
+    if not isinstance(exam_dates, dict):
+        raise ApiError("考试日期格式不正确")
+    known_units = {str(r["id"]) for r in db.execute("SELECT id FROM units").fetchall()}
+    cleaned_exams: dict[str, str] = {}
+    for raw_id, raw_date in exam_dates.items():
+        if str(raw_id) not in known_units:
+            raise ApiError("考试日期里包含不存在的单元")
+        if raw_date in (None, ""):
+            continue
+        if not isinstance(raw_date, str):
+            raise ApiError("考试日期格式不正确")
+        raw_date = raw_date.strip()
+        try:
+            parsed = date.fromisoformat(raw_date)
+        except ValueError as exc:
+            raise ApiError("考试日期格式不正确") from exc
+        if not (2024 <= parsed.year <= 2035):
+            raise ApiError("考试日期年份不在允许范围内")
+        cleaned_exams[str(raw_id)] = parsed.isoformat()
+
+    raw_minutes = data.get("weekday_minutes")
+    if not isinstance(raw_minutes, dict) or set(raw_minutes.keys()) != {str(i) for i in range(1, 8)}:
+        raise ApiError("周一至周日的可学习分钟需要完整填写")
+    weekday_minutes = {}
+    for i in range(1, 8):
+        value = raw_minutes.get(str(i))
+        if isinstance(value, bool):
+            raise ApiError("可学习分钟格式不正确")
+        if isinstance(value, str) and value.strip().isdigit():
+            value = int(value.strip())
+        if not isinstance(value, int):
+            raise ApiError("可学习分钟格式不正确")
+        if not (0 <= value <= 1440):
+            raise ApiError("每日可学习分钟需在 0–1440 之间")
+        weekday_minutes[str(i)] = value
+
+    try:
+        minutes_per_paper = int(data.get("minutes_per_paper", 90))
+    except (TypeError, ValueError) as exc:
+        raise ApiError("每份试卷时长格式不正确") from exc
+    if not (10 <= minutes_per_paper <= 600):
+        raise ApiError("每份试卷时长需在 10–600 分钟之间")
+    start_year = _year(data.get("start_year", 2023))
+    if start_year is None:
+        raise ApiError("请选择起始年份")
+    return {
+        "exam_dates": cleaned_exams,
+        "weekday_minutes": weekday_minutes,
+        "minutes_per_paper": minutes_per_paper,
+        "start_year": start_year,
+    }
+
+
+def fetch_study_plan(db: sqlite3.Connection) -> dict | None:
+    raw = _get_setting(db, "study_plan")
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -662,6 +731,7 @@ def api_data():
         months=MONTHS,
         variants=PAPER_VARIANTS,
         years=YEARS,
+        study_plan=fetch_study_plan(db),
     )
 
 
@@ -793,6 +863,19 @@ def api_delete_unit_goal(unit_id: int):
     db.execute("DELETE FROM unit_goals WHERE unit_id = ?", (unit_id,))
     db.commit()
     return jsonify(ok=True, goal=None)
+
+
+@app.put("/api/study-plan")
+@login_required
+def api_set_study_plan():
+    db = get_db()
+    try:
+        fields = clean_study_plan_fields(db, request.get_json(silent=True))
+    except ApiError as exc:
+        return json_error(str(exc), 400)
+    _set_setting(db, "study_plan", json.dumps(fields, ensure_ascii=False))
+    db.commit()
+    return jsonify(ok=True, study_plan=fetch_study_plan(db))
 
 
 # ---------------------------------------------------------------------------

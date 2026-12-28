@@ -10,6 +10,7 @@
     months: [],
     variants: [],
     years: [],
+    studyPlan: null,
     view: 'edx',
     search: '',
     filters: emptyFilters(),
@@ -48,7 +49,8 @@
     moon: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.8A8.6 8.6 0 019.2 3.5a7.2 7.2 0 1011.3 11.3z"/></svg>',
     sun: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.4 4.4l1.4 1.4M18.2 18.2l1.4 1.4M2.5 12h2M19.5 12h2M4.4 19.6l1.4-1.4M18.2 5.8l1.4-1.4"/></svg>',
     target: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg>',
-    download: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 20h15"/></svg>'
+    download: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 20h15"/></svg>',
+    calendar: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
   };
 
   var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -488,6 +490,321 @@
     return parts.join(' · ');
   }
 
+  var PLAN_WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  var PLAN_WEEKDAYS_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  function plannerPad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function plannerDateKey(d) {
+    return d.getFullYear() + '-' + plannerPad(d.getMonth() + 1) + '-' + plannerPad(d.getDate());
+  }
+
+  function plannerParseDate(text) {
+    var raw = String(text || '').trim();
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (isNaN(d.getTime()) || plannerDateKey(d) !== raw) return null;
+    return d;
+  }
+
+  function plannerAddDays(d, days) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+  }
+
+  function plannerStartOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function plannerShortDate(d) {
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+
+  function plannerWeekday(d) { return PLAN_WEEKDAYS_FULL[d.getDay()]; }
+
+  function plannerDaysBetween(a, b) {
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) -
+      Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  }
+
+  function plannerWeekdayIndex(d) { return ((d.getDay() + 6) % 7) + 1; }
+
+  function plannerVariantShort(key) { return key === 'regional_a' ? 'A卷' : '全球卷'; }
+
+  function plannerStatusLabel(key) {
+    var item = state.statuses.find(function (s) { return s.key === key; });
+    return item ? item.label : (key || '');
+  }
+
+  function plannerPaperTitle(p) {
+    var year = p.year === null || p.year === undefined ? '年份未填' : p.year;
+    var month = p.month ? p.month + ' 月' : '月份未填';
+    return year + ' · ' + month + ' · ' + plannerVariantShort(p.variant);
+  }
+
+  function plannerPaperRel(p) {
+    var year = p.year === null || p.year === undefined ? '—' : String(p.year).slice(-2);
+    var month = p.month || '—';
+    return year + '/' + month + (p.variant === 'regional_a' ? 'A' : '');
+  }
+
+  function plannerPaperSort(a, b) {
+    var ay = a.year === null || a.year === undefined ? 0 : a.year;
+    var by = b.year === null || b.year === undefined ? 0 : b.year;
+    if (ay !== by) return ay - by;
+    if ((a.month || '') !== (b.month || '')) return (a.month || '').localeCompare(b.month || '');
+    var av = a.variant === 'regional_a' ? 1 : 0;
+    var bv = b.variant === 'regional_a' ? 1 : 0;
+    if (av !== bv) return av - bv;
+    return a.id - b.id;
+  }
+
+  function plannerDuration(minutes) {
+    var h = Math.floor(minutes / 60);
+    var m = Math.round(minutes % 60);
+    if (!h) return m + ' 分钟';
+    return h + ' 小时' + (m ? ' ' + m + ' 分钟' : '');
+  }
+
+  function buildStudyPlan() {
+    var cfg = state.studyPlan;
+    if (!cfg) return null;
+    var now = new Date();
+    var actualToday = plannerStartOfDay(now);
+    // Late-night visitors should see tomorrow's plan, not a fresh list of papers to start at 21:00.
+    var start = now.getHours() >= 20 ? plannerAddDays(actualToday, 1) : actualToday;
+    var actualTodayKey = plannerDateKey(actualToday);
+    var startKey = plannerDateKey(start);
+    var exams = {};
+    var examDayKeys = {};
+    state.units.forEach(function (u) {
+      var d = plannerParseDate((cfg.exam_dates || {})[String(u.id)]);
+      if (d) { exams[u.id] = d; examDayKeys[plannerDateKey(d)] = true; }
+    });
+    var examDates = Object.keys(exams).map(function (id) { return exams[id]; });
+    var warnings = [];
+    if (!examDates.length) {
+      return { emptyExams: true, warnings: ['还没有填写考试日期，暂时无法排计划。'], actualToday: actualToday, start: start };
+    }
+    var maxExam = examDates.reduce(function (a, b) { return b.getTime() > a.getTime() ? b : a; }, examDates[0]);
+    var mpp = Number(cfg.minutes_per_paper) > 0 ? Number(cfg.minutes_per_paper) : 90;
+    var startYear = Number(cfg.start_year) || 2023;
+    var weekdayMinutes = cfg.weekday_minutes || {};
+    var days = [];
+    var byKey = {};
+    for (var cur = new Date(start.getTime()); cur.getTime() <= maxExam.getTime(); cur = plannerAddDays(cur, 1)) {
+      var wd = plannerWeekdayIndex(cur);
+      var day = {
+        date: new Date(cur.getTime()), key: plannerDateKey(cur), weekday: wd,
+        examDay: !!examDayKeys[plannerDateKey(cur)],
+        minutes: Math.max(0, Number(weekdayMinutes[String(wd)]) || 0),
+        tasks: [], examUnits: []
+      };
+      days.push(day);
+      byKey[day.key] = day;
+    }
+    state.units.forEach(function (u) {
+      if (exams[u.id]) {
+        var examDay = byKey[plannerDateKey(exams[u.id])];
+        if (examDay) examDay.examUnits.push(u);
+      }
+    });
+
+    var scopePapers = state.papers.filter(function (p) {
+      return p.year !== null && p.year !== undefined && p.year >= startYear;
+    });
+    var totalFinished = scopePapers.filter(function (p) { return p.status === 'finished'; }).length;
+    var totalRemaining = scopePapers.length - totalFinished;
+    var scheduled = 0;
+    var unitPlans = [];
+
+    state.units.forEach(function (u) {
+      var exam = exams[u.id] || null;
+      var all = scopePapers.filter(function (p) { return p.unit_id === u.id; });
+      var finished = all.filter(function (p) { return p.status === 'finished'; }).length;
+      var remaining = all.filter(function (p) { return p.status !== 'finished'; }).sort(plannerPaperSort);
+      var eligibleDays = [];
+      if (exam) {
+        eligibleDays = days.filter(function (d) {
+          return d.date.getTime() < exam.getTime() && !d.examDay && d.minutes >= mpp;
+        });
+      }
+      var assigned = 0;
+      if (!exam && remaining.length) {
+        warnings.push(u.name + '：还没有考试日期，这 ' + remaining.length + ' 份还没排入。');
+      } else if (exam && remaining.length && !eligibleDays.length) {
+        warnings.push(u.name + '：考试前已经没有可安排整块时间的日子了。');
+      }
+      if (eligibleDays.length && remaining.length) {
+        for (var i = 1; i <= eligibleDays.length; i++) {
+          var target = Math.round(remaining.length * i / eligibleDays.length);
+          while (assigned < target) {
+            var taskDay = eligibleDays[i - 1];
+            taskDay.tasks.push({ paper: remaining[assigned], unit: u });
+            assigned += 1;
+            scheduled += 1;
+          }
+        }
+      }
+      unitPlans.push({
+        unit: u, exam: exam, total: all.length, finished: finished,
+        remaining: remaining.length, assigned: assigned,
+        daysLeft: exam ? plannerDaysBetween(actualToday, exam) : null
+      });
+    });
+
+    days.forEach(function (day) {
+      day.tasks.sort(function (a, b) {
+        var ai = state.units.indexOf(a.unit), bi = state.units.indexOf(b.unit);
+        if (ai !== bi) return ai - bi;
+        return plannerPaperSort(a.paper, b.paper);
+      });
+      day.minutesUsed = day.tasks.length * mpp;
+      if (day.tasks.length && day.minutesUsed > day.minutes) {
+        warnings.push(plannerShortDate(day.date) + '：需要 ' + day.minutesUsed + ' 分钟，但当天只填了 ' + day.minutes + ' 分钟可用。');
+      }
+    });
+
+    var startDay = byKey[startKey] || null;
+    var upcoming = days.slice(0, 7);
+    var examSummaries = unitPlans.filter(function (up) { return !!up.exam; })
+      .sort(function (a, b) { return a.exam.getTime() - b.exam.getTime(); });
+
+    return {
+      emptyExams: false, actualToday: actualToday, todayKey: actualTodayKey,
+      start: start, startKey: startKey, focus: startDay, upcoming: upcoming,
+      days: days, unitPlans: unitPlans, examSummaries: examSummaries,
+      warnings: warnings, mpp: mpp, startYear: startYear,
+      totalScope: scopePapers.length, totalFinished: totalFinished,
+      totalRemaining: totalRemaining, scheduled: scheduled
+    };
+  }
+
+  function studyPlanEmptyHTML() {
+    return '<section class="study-plan is-empty" aria-label="学习计划">' +
+      '<div class="study-plan-copy"><div class="eyebrow">' + icon('calendar') + ' STUDY PLANNER</div>' +
+      '<div class="study-plan-title">把考试日期和课表变成每日计划</div>' +
+      '<p class="study-plan-sub">填好每门考试日期和每周可用时间，网站会根据你的刷题进度算出每天该刷哪些卷子。</p></div>' +
+      '<button type="button" class="btn primary" data-action="edit-plan">' + icon('calendar') + '设置学习计划</button></section>';
+  }
+
+  function studyPlanWarningsHTML(warnings) {
+    if (!warnings || !warnings.length) return '';
+    return '<div class="plan-warnings"><strong>计划提醒</strong><ul>' +
+      warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') +
+      '</ul></div>';
+  }
+
+  function studyPlanExamCardsHTML(plan) {
+    return plan.examSummaries.map(function (up) {
+      var d = up.daysLeft;
+      var when;
+      if (d > 1) when = '还有 <strong>' + d + '</strong> 天';
+      else if (d === 1) when = '明天考试';
+      else if (d === 0) when = '今天考试';
+      else when = '考试已结束';
+      var pct = up.total ? Math.round(up.finished / up.total * 100) : 0;
+      var cls = 'plan-exam-card' + (d >= 0 && d <= 3 ? ' is-urgent' : '');
+      return '<div class="' + cls + '">' +
+        '<div class="plan-exam-head">' + unitBadge(up.unit) +
+        '<span class="plan-exam-date">' + plannerShortDate(up.exam) + ' · ' + plannerWeekday(up.exam) + '</span></div>' +
+        '<div class="plan-exam-days">' + when + '</div>' +
+        '<div class="plan-exam-progress" role="img" aria-label="已刷 ' + up.finished + ' / ' + up.total + '"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="plan-exam-count">已刷 <strong>' + up.finished + '</strong> / ' + up.total +
+        (up.remaining ? ' · 还剩 ' + up.remaining + ' 份' : ' · 已完成') + '</div></div>';
+    }).join('');
+  }
+
+  function studyPlanTaskHTML(task, mpp) {
+    var p = task.paper;
+    return '<div class="plan-task-row">' +
+      '<button type="button" class="plan-task-main" data-action="edit-paper" data-id="' + p.id + '" title="打开试卷详情">' +
+      unitBadge(task.unit) +
+      '<span class="plan-task-copy"><strong>' + esc(plannerPaperTitle(p)) + '</strong>' +
+      '<span>' + esc(plannerStatusLabel(p.status)) + (p.score ? ' · ' + esc(p.score) + ' 分' : '') + '</span></span>' +
+      '</button>' +
+      '<span class="plan-task-min">' + mpp + ' 分钟</span>' +
+      '<button type="button" class="plan-task-done" data-action="plan-complete" data-id="' + p.id + '" title="把这份试卷标记为已完成">完成</button>' +
+      '</div>';
+  }
+
+  function studyPlanHTML(plan) {
+    if (!state.studyPlan) return studyPlanEmptyHTML();
+    if (!plan || plan.emptyExams) {
+      return '<section class="study-plan is-empty" aria-label="学习计划">' +
+        '<div class="study-plan-copy"><div class="eyebrow">' + icon('calendar') + ' STUDY PLANNER</div>' +
+        '<div class="study-plan-title">还差考试日期</div>' +
+        '<p class="study-plan-sub">填写考试日期和每周可用时间后，就能生成每天的刷卷计划。</p>' +
+        studyPlanWarningsHTML(plan ? plan.warnings : []) + '</div>' +
+        '<button type="button" class="btn primary" data-action="edit-plan">' + icon('calendar') + '设置学习计划</button></section>';
+    }
+
+    var html = '<section class="study-plan" aria-label="每日学习计划">' +
+      '<div class="study-plan-head"><div class="study-plan-copy"><div class="eyebrow">' + icon('calendar') + ' STUDY PLANNER</div>' +
+      '<div class="study-plan-title">每天刷哪些卷子</div>' +
+      '<p class="study-plan-sub">按考试日期和课表自动排 · 点「完成」或在表格里改 Status，计划会立刻重排。</p></div>' +
+      '<div class="study-plan-actions"><span class="study-plan-scope">' + esc(plan.startYear) + ' 年起 · 已完成 <strong>' + plan.totalFinished + '</strong> / ' + plan.totalScope + ' 份</span>' +
+      '<button type="button" class="btn secondary" data-action="edit-plan">' + icon('calendar') + '计划设置</button></div></div>' +
+      '<div class="plan-exam-grid">' + studyPlanExamCardsHTML(plan) + '</div>';
+
+    var focus = plan.focus;
+    if (!focus) {
+      html += '<div class="plan-focus"><div class="plan-focus-head"><strong class="plan-focus-title">学习计划</strong>' +
+        '<span class="plan-focus-date">所有考试已经结束</span></div>' +
+        '<div class="plan-focus-empty">考试结束了，去排行榜看看战绩吧。</div></div>';
+    } else {
+      var isToday = focus.key === plan.todayKey;
+      var dateLabel = plannerShortDate(focus.date) + ' · ' + plannerWeekday(focus.date);
+      var rowTitle = isToday ? '今日计划' : '下一学习日';
+      var examNote = focus.examUnits.length
+        ? '<span class="plan-focus-exam">' + focus.examUnits.map(function (u) { return esc(u.name); }).join('、') + ' 考试日</span>'
+        : '';
+      var loadText = focus.tasks.length ? plannerDuration(focus.tasks.length * plan.mpp) : '';
+      html += '<div class="plan-focus"><div class="plan-focus-head">' +
+        '<strong class="plan-focus-title">' + rowTitle + '</strong>' +
+        '<span class="plan-focus-date">' + dateLabel + '</span>' + examNote +
+        (loadText ? '<span class="plan-focus-load">约 ' + loadText + ' · ' + focus.tasks.length + ' 份</span>' : '') +
+        '</div>';
+      if (focus.tasks.length) {
+        html += '<div class="plan-task-list">' + focus.tasks.map(function (t) { return studyPlanTaskHTML(t, plan.mpp); }).join('') + '</div>';
+      } else if (focus.examUnits.length) {
+        html += '<div class="plan-focus-empty">考试日不安排新卷，先专心考试；考完可以复习错题。</div>';
+      } else {
+        html += '<div class="plan-focus-empty">这一天没有安排新卷，可以复习错题或者休息。</div>';
+      }
+      html += '</div>';
+    }
+
+    if (plan.upcoming.length) {
+      html += '<details class="plan-upcoming" open><summary>接下来 7 天 <span>含到考前的每日任务</span></summary><div class="plan-week-grid">' +
+        plan.upcoming.map(function (day) {
+          var cls = 'plan-day-cell' + (focus && day.key === focus.key ? ' is-focus' : '') +
+            (day.examUnits.length ? ' is-exam' : '') + (!day.tasks.length ? ' is-rest' : '');
+          var body;
+          if (day.examUnits.length) {
+            body = '<div class="plan-day-exam">' + day.examUnits.map(function (u) { return esc(u.name); }).join('、') + ' 考试</div>';
+          } else if (day.tasks.length) {
+            body = day.tasks.map(function (t) {
+              return '<span class="plan-day-tag" title="' + esc(plannerPaperTitle(t.paper)) + '">' +
+                esc(t.unit.name) + ' ' + esc(plannerPaperRel(t.paper)) + '</span>';
+            }).join('');
+          } else {
+            body = '<div class="plan-day-resttext">休息 / 复习</div>';
+          }
+          return '<div class="' + cls + '"><div class="plan-day-top"><strong>' + plannerShortDate(day.date) + '</strong><span>' +
+            plannerWeekday(day.date) + '</span></div><div class="plan-day-tags">' + body + '</div></div>';
+        }).join('') + '</div></details>';
+    }
+
+    html += studyPlanWarningsHTML(plan.warnings);
+    if (plan.totalRemaining > plan.scheduled) {
+      html += '<p class="plan-foot">已排入 ' + plan.scheduled + ' / ' + plan.totalRemaining + ' 份未完成卷子；未排入的部分会在补充设置后出现。</p>';
+    } else {
+      html += '<p class="plan-foot">已排入 ' + plan.scheduled + ' / ' + plan.totalRemaining + ' 份未完成卷子。每天 20:00 后这里会自动显示下一天的计划；考试当天不排新卷。</p>';
+    }
+    return html + '</section>';
+  }
+
   function unitGoalCardHTML(unit) {
     if (!unit) return '';
     var goal = unit.goal;
@@ -512,6 +829,7 @@
 
   function extraHTML() {
     if (state.view !== 'edx') return unitGoalCardHTML(activeUnit());
+    var plan = buildStudyPlan();
     var goalUnits = state.units.filter(function (u) { return !!u.goal; });
     var goalFinished = 0, goalTarget = 0;
     goalUnits.forEach(function (u) {
@@ -548,7 +866,7 @@
       goalSummaryBar = '<div class="goal-overview is-empty"><span class="goal-overview-label">' + icon('target') + ' 目标</span>' +
         '<span>还没有单元目标。点进任意单元，再点「设定目标」——比如 2023–2026 所有卷子。</span></div>';
     }
-    return goalSummaryBar + '<div class="overview" aria-label="单元概览">' + cards + '</div>';
+    return studyPlanHTML(plan) + goalSummaryBar + '<div class="overview" aria-label="单元概览">' + cards + '</div>';
   }
 
   function tableHTML() {
@@ -786,6 +1104,16 @@
         openGoalModal(Number(actionEl.getAttribute('data-unit-id')));
         return;
       }
+      if (action === 'edit-plan') {
+        event.preventDefault();
+        openPlanModal();
+        return;
+      }
+      if (action === 'plan-complete') {
+        event.preventDefault();
+        completePlanTask(Number(actionEl.getAttribute('data-id')));
+        return;
+      }
       if (action === 'change-password') {
         event.preventDefault();
         openPasswordModal();
@@ -907,6 +1235,29 @@
     } catch (err) {
       setSaveState('error');
       toast(err.message || '保存失败', 'error');
+      try { await loadData(); } catch (e) { /* login already shown on 401 */ }
+    }
+  }
+
+  async function completePlanTask(id) {
+    var paper = state.papers.find(function (p) { return p.id === id; });
+    if (!paper || paper.status === 'finished') return;
+    var previous = paper.status;
+    paper.status = 'finished';
+    updateViewAreas();
+    setSaveState('saving');
+    try {
+      var data = await api('api/papers/' + id, { method: 'PATCH', body: { status: 'finished' } });
+      var index = state.papers.findIndex(function (p) { return p.id === id; });
+      if (index !== -1) state.papers[index] = data.paper;
+      setSaveState('saved');
+      updateViewAreas();
+      toast('已标记完成，今日计划已重排');
+    } catch (err) {
+      paper.status = previous;
+      setSaveState('error');
+      toast(err.message || '保存失败', 'error');
+      updateViewAreas();
       try { await loadData(); } catch (e) { /* login already shown on 401 */ }
     }
   }
@@ -1095,6 +1446,96 @@
       });
     }
     window.setTimeout(function () { var t = document.getElementById('goal-start-year'); if (t) t.focus(); }, 40);
+  }
+
+  function openPlanModal() {
+    var cfg = state.studyPlan || {};
+    var examDates = cfg.exam_dates || {};
+    var weekMins = cfg.weekday_minutes || {};
+    var currentMpp = cfg.minutes_per_paper || 90;
+    var currentStartYear = cfg.start_year || 2023;
+    var fallbackMinutes = { '1': 270, '2': 270, '3': 270, '4': 270, '5': 360, '6': 360, '7': 360 };
+    var unitFields = state.units.map(function (u) {
+      return '<div class="field"><label for="plan-exam-' + u.id + '">' + esc(u.name) + ' 考试日期</label>' +
+        '<input id="plan-exam-' + u.id + '" type="date" value="' + esc(examDates[String(u.id)] || '') + '"></div>';
+    }).join('');
+    var minuteFields = PLAN_WEEKDAYS.map(function (label, idx) {
+      var key = String(idx + 1);
+      var value = weekMins[key] === undefined ? fallbackMinutes[key] : weekMins[key];
+      return '<label for="plan-min-' + key + '"><span>' + label + '</span>' +
+        '<input id="plan-min-' + key + '" type="number" min="0" max="1440" step="10" inputmode="numeric" value="' + esc(value) + '"></label>';
+    }).join('');
+    var yearOpts = state.years.map(function (y) {
+      return '<option value="' + y + '"' + (Number(y) === Number(currentStartYear) ? ' selected' : '') + '>' + y + '</option>';
+    }).join('');
+    var root = document.getElementById('modal-root');
+    root.innerHTML = '<div class="overlay center"><div class="dialog goal-dialog plan-dialog" role="dialog" aria-modal="true" aria-labelledby="plan-dialog-title">' +
+      '<div class="eyebrow">STUDY PLANNER</div>' +
+      '<h2 id="plan-dialog-title">学习计划设置</h2>' +
+      '<p class="hint">填好考试日期和每周可学习分钟。计划会用每天的空档来排卷子；如果某天有课，就少填一点。周一到周日按每周循环。</p>' +
+      '<form id="plan-form" autocomplete="off">' +
+      '<div class="plan-exam-fields">' + unitFields + '</div>' +
+      '<div class="field"><label>每周可用分钟 <span>周一 → 周日；0 = 那天不排</span></label>' +
+      '<div class="plan-week-inputs">' + minuteFields + '</div></div>' +
+      '<div class="field-row"><div class="field"><label for="plan-minutes-per-paper">每份预计分钟 <span>默认 90</span></label>' +
+      '<input id="plan-minutes-per-paper" type="number" min="10" max="600" step="5" inputmode="numeric" value="' + esc(currentMpp) + '"></div>' +
+      '<div class="field"><label for="plan-start-year">统计起始年份</label><select id="plan-start-year">' + yearOpts + '</select></div></div>' +
+      '<p class="hint">每天 20:00 后页面自动显示下一天的计划；考试当天默认不排新卷。改完保存后会立刻重排，不用刷新。</p>' +
+      '<p class="form-error" id="plan-error"></p>' +
+      '<div class="modal-actions"><span style="flex:1"></span>' +
+      '<button type="button" class="btn secondary" data-action="close-modal">取消</button>' +
+      '<button type="submit" class="btn primary" id="plan-save">保存计划</button></div>' +
+      '</form></div></div>';
+    bindOverlay();
+
+    var form = document.getElementById('plan-form');
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var errEl = document.getElementById('plan-error');
+      var saveBtn = document.getElementById('plan-save');
+      var payload = { exam_dates: {}, weekday_minutes: {}, minutes_per_paper: 0, start_year: 2023 };
+      state.units.forEach(function (u) {
+        var value = document.getElementById('plan-exam-' + u.id).value.trim();
+        if (value) payload.exam_dates[String(u.id)] = value;
+      });
+      if (!Object.keys(payload.exam_dates).length) {
+        errEl.textContent = '请至少填写一个考试日期';
+        return;
+      }
+      for (var i = 1; i <= 7; i++) {
+        var raw = document.getElementById('plan-min-' + i).value.trim();
+        var minutes = Number(raw);
+        if (!/^\d+$/.test(raw) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
+          errEl.textContent = '每周可用分钟请填 0–1440 的整数';
+          return;
+        }
+        payload.weekday_minutes[String(i)] = minutes;
+      }
+      var mppRaw = document.getElementById('plan-minutes-per-paper').value.trim();
+      var mpp = Number(mppRaw);
+      if (!/^\d+$/.test(mppRaw) || mpp < 10 || mpp > 600) {
+        errEl.textContent = '每份预计分钟请填 10–600 的整数';
+        return;
+      }
+      payload.minutes_per_paper = mpp;
+      payload.start_year = Number(document.getElementById('plan-start-year').value);
+      try {
+        errEl.textContent = '';
+        saveBtn.disabled = true;
+        var data = await api('api/study-plan', { method: 'PUT', body: payload });
+        state.studyPlan = data.study_plan;
+        closeModal();
+        renderApp();
+        toast('学习计划已保存，每日任务已重排');
+      } catch (err) {
+        errEl.textContent = err.message || '保存失败';
+        saveBtn.disabled = false;
+      }
+    });
+    window.setTimeout(function () {
+      var first = state.units.length ? document.getElementById('plan-exam-' + state.units[0].id) : null;
+      if (first) first.focus();
+    }, 40);
   }
 
   function bindOverlay() {
@@ -1347,6 +1788,7 @@
     state.months = data.months || [];
     state.variants = data.variants || [];
     state.years = data.years || [];
+    state.studyPlan = data.study_plan || null;
     state.view = routeFromHash();
     renderApp();
   }
